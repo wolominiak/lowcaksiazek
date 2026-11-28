@@ -1,0 +1,123 @@
+# ======================================================================
+# .htaccess dla lowcaksiazek.pl   -   WERSJA 2, z regula okladek
+#
+# Odtworzony 23.11.2026 na podstawie index.php ORAZ okladka.php.
+# Wersja 1 nie miala reguly dla /okladka/ - przez to okladki,
+# ktore sa juz pobrane na dysk, zwracaly blad 404.
+#
+# WGRYWANIE: zapisz na serwerze pod nazwa  .htaccess
+# (z kropka na poczatku, bez rozszerzenia .txt)
+# ======================================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # ------------------------------------------------------------------
+    # OKLADKI   <<< TO BYLO BRAKUJACE
+    #
+    # index.php buduje adres /okladka/{dwa znaki}/{38 znakow}.webp
+    # dla okladek, ktore sa juz na dysku. Fizycznie leza one
+    # w dane/okladki/{dwa znaki}/. Przepisujemy wprost na plik -
+    # PHP sie nie uruchamia, Apache podaje obrazek sam.
+    #
+    # Okladki jeszcze nie pobrane ida pod /okladka.php?u=...&s=...,
+    # czyli na istniejacy plik, i zadnej reguly nie potrzebuja.
+    # ------------------------------------------------------------------
+    RewriteRule ^okladka/([0-9a-f]{2})/([0-9a-f]+\.webp)$  dane/okladki/$1/$2 [L]
+
+    # ------------------------------------------------------------------
+    # MAPA STRONY
+    # index.php czyta ?sitemap=index | strony | ksiazki-N
+    # ------------------------------------------------------------------
+    RewriteRule ^sitemap\.xml$                    index.php?sitemap=index [L,QSA]
+    RewriteRule ^sitemap-strony\.xml$             index.php?sitemap=strony [L,QSA]
+    RewriteRule ^sitemap-ksiazki-([0-9]+)\.xml$   index.php?sitemap=ksiazki-$1 [L,QSA]
+
+    # ------------------------------------------------------------------
+    # POWIADOMIENIA O CENIE
+    # index.php czyta tu sam REQUEST_URI, wiec nie przekazujemy parametru.
+    # ------------------------------------------------------------------
+    RewriteRule ^alert/(potwierdz|wypisz)/([0-9a-f]{32})/?$  index.php [L,QSA]
+
+    # ------------------------------------------------------------------
+    # KSIAZKA, AUTOR, WYDAWNICTWO
+    # ------------------------------------------------------------------
+    RewriteRule ^ksiazka/([^/]+)/?$        index.php?ksiazka=$1 [L,QSA]
+    RewriteRule ^autor/([^/]+)/?$          index.php?autor=$1 [L,QSA]
+    RewriteRule ^autorzy/([^/]+)/?$        index.php?autorzy=$1 [L,QSA]
+    RewriteRule ^autorzy/?$                index.php?autorzy=1 [L,QSA]
+    RewriteRule ^wydawnictwo/([^/]+)/?$    index.php?wydawnictwo=$1 [L,QSA]
+    RewriteRule ^wydawnictwa/([^/]+)/?$    index.php?wydawnictwa=$1 [L,QSA]
+    RewriteRule ^wydawnictwa/?$            index.php?wydawnictwa=1 [L,QSA]
+
+    # ------------------------------------------------------------------
+    # KATEGORIE
+    # Wariant z dwoma segmentami MUSI byc pierwszy, inaczej krotszy
+    # zlapie wszystko.
+    # ------------------------------------------------------------------
+    RewriteRule ^kategoria/([^/]+)/([^/]+)/?$  index.php?kat=$1&podkat=$2 [L,QSA]
+    RewriteRule ^kategoria/([^/]+)/?$          index.php?kat=$1 [L,QSA]
+    RewriteRule ^kategorie/?$                  index.php?kategorie=1 [L,QSA]
+
+    # ------------------------------------------------------------------
+    # FORMATY   (index.php przyjmuje tylko te trzy wartosci)
+    # ------------------------------------------------------------------
+    RewriteRule ^format/(papier|ebooki|audiobooki)/?$  index.php?format=$1 [L,QSA]
+
+    # ------------------------------------------------------------------
+    # STRONY STALE
+    # ------------------------------------------------------------------
+    RewriteRule ^bestsellery/?$      index.php?bestsellery=1 [L,QSA]
+    RewriteRule ^nowosci/?$          index.php?nowosci=1 [L,QSA]
+    RewriteRule ^promocje/?$         index.php?promocje=1 [L,QSA]
+    RewriteRule ^zapowiedzi/?$       index.php?zapowiedzi=1 [L,QSA]
+    RewriteRule ^jak-to-dziala/?$    index.php?jak-to-dziala=1 [L,QSA]
+
+    # ------------------------------------------------------------------
+    # SKRACACZ LINKOW - MUSI BYC OSTATNI
+    #
+    # Lapie jeden segment bez ukosnika i bez kropki, np. /empik.
+    # Warunki !-f i !-d pilnuja, zeby nie przechwycil istniejacego
+    # pliku ani katalogu.
+    # ------------------------------------------------------------------
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^([a-z0-9][a-z0-9-]{1,39})/?$  index.php?skrot=$1 [L,QSA]
+</IfModule>
+
+# ======================================================================
+# CACHE PLIKOW STATYCZNYCH
+# Nazwy styl-* i skrypt-* zawieraja skrot zawartosci, wiec kazda
+# zmiana daje nowa nazwe. Mozna je trzymac dlugo.
+# ======================================================================
+<FilesMatch "\.(css|js|png|jpg|jpeg|gif|svg|webp|ico|woff|woff2)$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "public, max-age=2592000"
+    </IfModule>
+</FilesMatch>
+
+# ======================================================================
+# KOMPRESJA
+# ======================================================================
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+    AddOutputFilterByType DEFLATE application/javascript application/json
+    AddOutputFilterByType DEFLATE application/xml image/svg+xml
+</IfModule>
+
+# ======================================================================
+# OCHRONA
+#
+# UWAGA: nie blokujemy tu rozszerzenia .webp ani calego katalogu dane/,
+# bo okladki musza byc dostepne. Baze chroni osobny dane/.htaccess.
+# ======================================================================
+<FilesMatch "\.(sqlite|sqlite3|db|log|sql|bak|ini|DUPLIKATBAZY)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes
