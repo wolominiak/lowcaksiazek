@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { KartaKsiazki } from '@/components/KartaKsiazki';
+import { KartaOkladki } from '@/components/KartaOkladki';
 import { baza, type Ksiazka } from '@/lib/supabase';
 import { zl } from '@/lib/format';
 
@@ -90,9 +90,16 @@ export default async function StronaKategorii({
         </p>
       ) : (
         <>
-          <div className="mt-6">
+          {/*
+            * Siatka okladek, nie rzad z cenami - ten sam uklad co na
+            * /format/*. Rzedy sa po to, zeby porownac ceny w kolumnie,
+            * a tu nikt nie porownuje: czytelnik przeglada gatunek
+            * albo wydawce i wybiera OKIEM. Przy 3 311 tytulach rzad
+            * z jedna okladka wielkosci znaczka marnowal pol ekranu.
+            */}
+          <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {ksiazki.map((x) => (
-              <KartaKsiazki key={x.slug} k={x} />
+              <KartaOkladki key={x.slug} k={{ ...x, cena: x.cena_min }} szerokosc="w-full" />
             ))}
           </div>
 
