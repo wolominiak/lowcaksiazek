@@ -5,27 +5,31 @@ import Link from 'next/link';
  * dziala tez wtedy, gdy skrypty sie nie zaladuja, a wynik ma wlasny
  * adres, ktory da sie wyslac znajomemu.
  */
-export function Szukajka({ wartosc = '' }: { wartosc?: string }) {
+export function Szukajka({ wartosc = '', duza = false }: { wartosc?: string; duza?: boolean }) {
   return (
-    <form action="/szukaj" className="flex flex-col sm:flex-row gap-2">
+    <form
+      action="/szukaj"
+      className="flex items-stretch border-2"
+      style={{ borderColor: 'var(--tekst)', background: 'var(--tlo)' }}
+    >
       <input
         type="search"
         name="q"
         defaultValue={wartosc}
         required
-        placeholder="Tytuł albo ISBN"
-        aria-label="Tytuł albo ISBN"
-        className="flex-1 rounded-lg border px-4 py-3 text-base outline-none focus:ring-2"
-        style={{
-          borderColor: 'var(--ramka)',
-          background: 'var(--karta)',
-          color: 'var(--tekst)',
-        }}
+        placeholder="Tytuł, autor albo ISBN"
+        aria-label="Tytuł, autor albo ISBN"
+        className={`min-w-0 flex-1 bg-transparent px-4 outline-none placeholder:opacity-55 ${
+          duza ? 'py-4 text-lg' : 'py-3 text-base'
+        }`}
+        style={{ color: 'var(--tekst)' }}
       />
       <button
         type="submit"
-        className="rounded-lg px-6 py-3 font-medium text-white transition-opacity hover:opacity-90"
-        style={{ background: 'var(--color-akcent)' }}
+        className={`shrink-0 font-medium transition-opacity hover:opacity-85 ${
+          duza ? 'px-7 text-lg' : 'px-5'
+        }`}
+        style={{ background: 'var(--tekst)', color: 'var(--tlo)' }}
       >
         Szukaj
       </button>
@@ -35,17 +39,13 @@ export function Szukajka({ wartosc = '' }: { wartosc?: string }) {
 
 export function Pusto({ fraza }: { fraza: string }) {
   return (
-    <div className="py-12 text-center">
-      <p className="tytul text-xl mb-2">Nic nie znalazłem</p>
-      <p style={{ color: 'var(--tekst-slaby)' }}>
-        Nie mam w katalogu nic pasującego do &bdquo;{fraza}&rdquo;.
-        Spróbuj samego tytułu, bez autora.
+    <div className="py-16 max-w-lg">
+      <p className="display text-2xl font-semibold">Nic nie znalazłem</p>
+      <p className="mt-2 leading-relaxed" style={{ color: 'var(--tekst-2)' }}>
+        W katalogu nie ma nic, co pasuje do &bdquo;{fraza}&rdquo;. Spróbuj
+        samego tytułu, bez autora - albo numeru ISBN z okładki.
       </p>
-      <Link
-        href="/"
-        className="inline-block mt-6 underline underline-offset-4"
-        style={{ color: 'var(--color-akcent)' }}
-      >
+      <Link href="/" className="mt-6 inline-block underline underline-offset-4 decoration-2">
         Wróć do wyszukiwarki
       </Link>
     </div>

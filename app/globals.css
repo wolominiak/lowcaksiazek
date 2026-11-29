@@ -1,53 +1,201 @@
 @import "tailwindcss";
 
-/*
- * Paleta: ciepla biel papieru, atrament zamiast czerni, jeden akcent.
- * Ksiazkowo i spokojnie, bez jaskrawosci typowej dla porownywarek.
- */
-@theme {
-  --color-papier: #fbf8f3;
-  --color-papier-ciemny: #f3ede3;
-  --color-atrament: #1c1917;
-  --color-atrament-slaby: #57534e;
-  --color-akcent: #9a3412;
-  --color-akcent-jasny: #c2410c;
-  --color-zielen: #15803d;
+/* ======================================================================
+   KROJE PISMA - hostowane u nas, patrz public/fonty/README.md
+   Po dwa pliki na krój: latin (U+0000-00FF) nie zawiera polskich
+   znakow, te leza w latin-ext. Rozdzielone przez unicode-range,
+   zeby przegladarka pobierala tylko to, czego naprawde potrzebuje.
+   ====================================================================== */
 
-  --font-tytul: Georgia, "Times New Roman", serif;
+/* Fraunces - nagłówki i tytuły książek */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonty/fraunces-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonty/fraunces-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* IBM Plex Sans - treść, interfejs i KAŻDA kwota w serwisie */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('/fonty/ibm-plex-sans-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('/fonty/ibm-plex-sans-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* ======================================================================
+   ŁOWCA KSIĄŻEK - system wizualny
+   ======================================================================
+
+   Punkt wyjścia: to nie jest strona O KSIĄŻKACH, tylko narzędzie do
+   PORÓWNYWANIA LICZB. Bohaterem jest cena i różnica między cenami,
+   nie okładka. Stąd:
+
+   - cyfry tabelaryczne wszędzie, gdzie pojawia się kwota, żeby kolumna
+     cen była porównywalna wzrokiem, a nie dopiero po przeczytaniu
+   - żółty zakreślacz WYŁĄCZNIE przy najtańszej ofercie; gdyby pojawił
+     się gdziekolwiek indziej, przestałby cokolwiek znaczyć
+   - zamiast jednakowych kart z cieniem - płaskie panele i linie,
+     bo porównanie czyta się w rzędach, nie w kafelkach
+   ====================================================================== */
+
+@theme {
+  --color-atrament:    #101828;
+  --color-atrament-2:  #1d2939;
+  --color-mglisty:     #5a6478;
+  --color-papier:      #ffffff;
+  --color-panel:       #f4f5f7;
+  --color-linia:       #e3e6ec;
+  --color-zakreslacz:  #ffe01b;
+  --color-taniej:      #0f7b4f;
+  --color-uwaga:       #b42318;
 }
 
 :root {
-  --tlo: var(--color-papier);
-  --tekst: var(--color-atrament);
-  --tekst-slaby: var(--color-atrament-slaby);
-  --karta: #ffffff;
-  --ramka: #e7e0d5;
+  --tlo:        var(--color-papier);
+  --tlo-panel:  var(--color-panel);
+  --tekst:      var(--color-atrament);
+  --tekst-2:    var(--color-mglisty);
+  --linia:      var(--color-linia);
+  --zakreslacz: var(--color-zakreslacz);
+  --na-zakreslaczu: var(--color-atrament);
+  --taniej:     var(--color-taniej);
+
+  --font-fraunces: 'Fraunces';
+  --font-plex: 'IBM Plex Sans';
+
+  color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-motyw="jasny"]) {
-    --tlo: #1a1715;
-    --tekst: #f5f1ea;
-    --tekst-slaby: #a8a29e;
-    --karta: #262220;
-    --ramka: #3a3330;
+    --tlo:       #0a0f1c;
+    --tlo-panel: #141b2b;
+    --tekst:     #edf0f5;
+    --tekst-2:   #94a0b8;
+    --linia:     #222d42;
+    --taniej:    #3ddc97;
   }
 }
 
 :root[data-motyw="ciemny"] {
-  --tlo: #1a1715;
-  --tekst: #f5f1ea;
-  --tekst-slaby: #a8a29e;
-  --karta: #262220;
-  --ramka: #3a3330;
+  --tlo:       #0a0f1c;
+  --tlo-panel: #141b2b;
+  --tekst:     #edf0f5;
+  --tekst-2:   #94a0b8;
+  --linia:     #222d42;
+  --taniej:    #3ddc97;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   background: var(--tlo);
   color: var(--tekst);
+  font-family: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
+/* ---------- typografia ---------- */
+
+.display {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}
+
+/* Duże nagłówki znoszą ciaśniejszy trakt; małe nie. */
+.display-xl {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+}
+
+/*
+ * Kwoty: cyfry o stałej szerokości. Bez tego "11,90" i "99,00" mają
+ * różną długość i kolumna cen przestaje się czytać jako kolumna.
+ */
+.kwota {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- elementy ---------- */
+
+/*
+ * Naklejka cenowa. Jedyne miejsce w całym serwisie, gdzie pojawia się
+ * żółty. Lekkie przekrzywienie, żeby czytało się jak coś przyklejonego
+ * na półce, a nie jak kolejna plakietka interfejsu.
+ */
+.naklejka {
+  background: var(--zakreslacz);
+  color: var(--na-zakreslaczu);
+  transform: rotate(-1.2deg);
+}
+
+.panel {
+  background: var(--tlo-panel);
+  border: 1px solid var(--linia);
+}
+
+/* Widoczne ognisko klawiatury - wszędzie, nie tylko na przyciskach. */
+:where(a, button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--tekst);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ======================================================================
+   ZGODNOŚĆ STARYCH NAZW
+   Widoki, których jeszcze nie przeprojektowałem, odwołują się do nazw
+   z pierwszej wersji. Mapuję je na nowe wartości, żeby wyglądały
+   spójnie już teraz. Do usunięcia, gdy wszystkie widoki przejdą
+   na nazwy właściwe.
+   ====================================================================== */
+:root {
+  --tekst-slaby:          var(--tekst-2);
+  --ramka:                var(--linia);
+  --karta:                var(--tlo-panel);
+  --color-akcent:         var(--tekst);
+  --color-zielen:         var(--taniej);
+  --color-papier-ciemny:  var(--tlo-panel);
+}
+
+/* Stara nazwa klasy nagłówkowej. */
 .tytul {
-  font-family: var(--font-tytul);
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
 }

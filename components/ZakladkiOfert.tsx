@@ -11,12 +11,17 @@ export function ZakladkiOfert({ grupy }: { grupy: Grupa[] }) {
   if (grupy.length === 0) return null;
 
   return (
-    <section className="mt-8">
+    <section className="mt-10">
+      {/*
+       * Zakladki jako plaska szyna, bez teczek i bez cieni. Czynna
+       * zakladka jest podkreslona grubo i ciemno - roznica jest
+       * widoczna takze wtedy, gdy ktos nie rozpoznaje kolorow.
+       */}
       <div
         role="tablist"
         aria-label="Formaty"
-        className="flex flex-wrap gap-2 border-b pb-px"
-        style={{ borderColor: 'var(--ramka)' }}
+        className="flex gap-7 overflow-x-auto border-b"
+        style={{ borderColor: 'var(--linia)' }}
       >
         {grupy.map((g) => {
           const wybrana = g.format === czynna;
@@ -29,18 +34,16 @@ export function ZakladkiOfert({ grupy }: { grupy: Grupa[] }) {
               aria-selected={wybrana}
               aria-controls={`panel-${g.format}`}
               onClick={() => ustawCzynna(g.format)}
-              className="rounded-t-lg px-4 py-3 text-left transition-colors"
+              className="shrink-0 pb-3 text-left"
               style={{
-                background: wybrana ? 'var(--karta)' : 'transparent',
-                borderBottom: wybrana
-                  ? '2px solid var(--color-akcent)'
-                  : '2px solid transparent',
-                color: wybrana ? 'var(--tekst)' : 'var(--tekst-slaby)',
+                borderBottom: wybrana ? '3px solid var(--tekst)' : '3px solid transparent',
+                marginBottom: '-1px',
+                color: wybrana ? 'var(--tekst)' : 'var(--tekst-2)',
               }}
             >
-              <span className="block font-medium">{PODPISY_FORMATOW[g.format]}</span>
-              <span className="block text-xs">
-                {g.oferty.length} {odmianaOfert(g.oferty.length)} &middot; od {zl(g.najtansza)}
+              <span className="block font-semibold">{PODPISY_FORMATOW[g.format]}</span>
+              <span className="kwota mt-0.5 block text-sm">
+                od {zl(g.najtansza)}
               </span>
             </button>
           );
@@ -52,84 +55,101 @@ export function ZakladkiOfert({ grupy }: { grupy: Grupa[] }) {
         hidden. Dzieki temu wyszukiwarki widza komplet ofert, a nie
         wylacznie te z pierwszej zakladki.
       */}
-      {grupy.map((g) => (
-        <div
-          key={g.format}
-          role="tabpanel"
-          id={`panel-${g.format}`}
-          aria-labelledby={`zakladka-${g.format}`}
-          hidden={g.format !== czynna}
-          className="pt-5"
-        >
-          <h2 className="tytul text-lg font-bold mb-3">
-            {PODPISY_FORMATOW[g.format]} - {g.oferty.length}{' '}
-            {odmianaOfert(g.oferty.length)}
-          </h2>
+      {grupy.map((g) => {
+        // Przy jednej ofercie w formacie slowo "najtaniej" nic nie
+        // znaczy - nie ma z czym porownac. Wyroznienie pojawia sie
+        // tylko tam, gdzie faktycznie jest wybor.
+        const jestWybor = g.oferty.length > 1;
 
-          <ul className="space-y-2">
-            {g.oferty.map((o, i) => (
-              <li key={o.id}>
-                <a
-                  /*
-                   * Przez wlasna domene, NIGDY wprost do sklepu:
-                   * prowizje naliczaja tylko linki partnerskie
-                   * z BUY.BOX, budowane w chwili klikniecia.
-                   */
-                  href={`/go/${o.id}`}
-                  target="_blank"
-                  rel="nofollow sponsored noopener"
-                  className="flex items-center justify-between gap-4 rounded-lg border p-3 transition-shadow hover:shadow-md"
-                  style={{
-                    borderColor: i === 0 ? 'var(--color-zielen)' : 'var(--ramka)',
-                    background: 'var(--karta)',
-                  }}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    {o.logo ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={o.logo}
-                        alt=""
-                        width={24}
-                        height={24}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-6 w-6 shrink-0 rounded object-contain"
-                      />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-bold"
-                        style={{ background: 'var(--color-papier-ciemny)', color: 'var(--color-atrament)' }}
-                      >
-                        {(o.sklep[0] ?? '?').toUpperCase()}
-                      </span>
-                    )}
-                    <span className="truncate font-medium">{o.sklep}</span>
-                    {i === 0 ? (
-                      <span
-                        className="shrink-0 rounded px-2 py-0.5 text-xs font-medium text-white"
-                        style={{ background: 'var(--color-zielen)' }}
-                      >
-                        najtaniej
-                      </span>
-                    ) : null}
-                  </span>
+        return (
+          <div
+            key={g.format}
+            role="tabpanel"
+            id={`panel-${g.format}`}
+            aria-labelledby={`zakladka-${g.format}`}
+            hidden={g.format !== czynna}
+            className="pt-2"
+          >
+            <h2 className="sr-only">
+              {PODPISY_FORMATOW[g.format]} - {g.oferty.length}{' '}
+              {odmianaOfert(g.oferty.length)}
+            </h2>
 
-                  <span className="shrink-0 text-right">
-                    <span className="block font-semibold">{zl(o.cena)}</span>
-                    {o.abonament ? (
-                      <span className="block text-xs" style={{ color: 'var(--tekst-slaby)' }}>
-                        cena abonamentu
+            <ul>
+              {g.oferty.map((o, i) => {
+                const najtansza = jestWybor && i === 0;
+                return (
+                  <li key={o.id} className="border-b" style={{ borderColor: 'var(--linia)' }}>
+                    <a
+                      /*
+                       * Przez wlasna domene, NIGDY wprost do sklepu:
+                       * prowizje naliczaja tylko linki partnerskie
+                       * z BUY.BOX, budowane w chwili klikniecia.
+                       */
+                      href={`/go/${o.id}`}
+                      target="_blank"
+                      rel="nofollow sponsored noopener"
+                      className="group flex items-center gap-4 py-4 transition-colors hover:bg-[var(--tlo-panel)]"
+                    >
+                      {o.logo ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={o.logo}
+                          alt=""
+                          width={28}
+                          height={28}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-7 w-7 shrink-0 object-contain"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="display flex h-7 w-7 shrink-0 items-center justify-center text-sm font-semibold"
+                          style={{ background: 'var(--tlo-panel)' }}
+                        >
+                          {(o.sklep[0] ?? '?').toUpperCase()}
+                        </span>
+                      )}
+
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium group-hover:underline underline-offset-4">
+                          {o.sklep}
+                        </span>
+                        {o.abonament ? (
+                          <span className="block text-sm" style={{ color: 'var(--tekst-2)' }}>
+                            w ramach abonamentu
+                          </span>
+                        ) : null}
                       </span>
-                    ) : null}
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+
+                      {/*
+                       * Jedyne miejsce w serwisie z zoltym tlem.
+                       * Gdyby zolty pojawial sie gdziekolwiek indziej,
+                       * przestalby znaczyc "tutaj najtaniej".
+                       */}
+                      <span className="shrink-0 text-right">
+                        <span
+                          className={`kwota inline-block text-xl font-semibold leading-tight ${
+                            najtansza ? 'naklejka px-2 py-0.5' : ''
+                          }`}
+                        >
+                          {zl(o.cena)}
+                        </span>
+                        {najtansza ? (
+                          <span className="mt-1 block text-xs" style={{ color: 'var(--tekst-2)' }}>
+                            najtaniej
+                          </span>
+                        ) : null}
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </section>
   );
 }

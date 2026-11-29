@@ -201,10 +201,10 @@ export default async function StronaKsiazki({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(daneStrukturalne) }}
       />
 
-      <div className="flex flex-col sm:flex-row gap-6">
+      <div className="flex flex-col gap-7 sm:flex-row sm:gap-9">
         <div
-          className="h-64 w-44 shrink-0 overflow-hidden rounded-lg"
-          style={{ background: 'var(--color-papier-ciemny)' }}
+          className="h-72 w-48 shrink-0 overflow-hidden"
+          style={{ background: 'var(--tlo-panel)' }}
         >
           {k.okladka_url ? (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -212,13 +212,16 @@ export default async function StronaKsiazki({
           ) : null}
         </div>
 
-        <div className="min-w-0">
-          <h1 className="tytul text-3xl font-bold leading-tight">{k.tytul}</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="display text-[2rem] font-semibold leading-[1.1] sm:text-[2.5rem]">
+            {k.tytul}
+          </h1>
           {k.podtytul ? (
-            <p className="tytul text-xl" style={{ color: 'var(--tekst-slaby)' }}>
+            <p className="display mt-1 text-xl" style={{ color: 'var(--tekst-2)' }}>
               {k.podtytul}
             </p>
           ) : null}
+
           {/*
             * Nazwisko prowadzi na strone autora.
             *
@@ -229,14 +232,13 @@ export default async function StronaKsiazki({
             * odnosnika prowadzacego donikad.
             */}
           {autorzy.length > 0 ? (
-            <p className="mt-2 text-lg">
+            <p className="mt-3 text-lg">
               {autorzy.map((a, i) => (
                 <span key={a.slug}>
                   {i > 0 ? ', ' : ''}
                   <Link
                     href={`/autor/${a.slug}`}
-                    className="hover:underline underline-offset-4"
-                    style={{ color: 'var(--color-akcent)' }}
+                    className="underline underline-offset-4 decoration-1 hover:decoration-2"
                   >
                     {a.nazwa}
                   </Link>
@@ -244,16 +246,35 @@ export default async function StronaKsiazki({
               ))}
             </p>
           ) : k.autor_tekst ? (
-            <p className="mt-2 text-lg">{k.autor_tekst}</p>
+            <p className="mt-3 text-lg">{k.autor_tekst}</p>
           ) : null}
 
+          {/*
+           * Podsumowanie cen. Najnizsza kwota jest tu najwieksza
+           * liczba na stronie - po to ludzie tu przychodza. Zakres
+           * obok mowi, ile mozna przeplacic, nie siegajac dalej.
+           */}
           {najtaniej !== null ? (
-            <p className="mt-4 text-2xl font-bold" style={{ color: 'var(--color-zielen)' }}>
-              od {zl(najtaniej)}
-            </p>
+            <div className="mt-7">
+              <p className="text-sm" style={{ color: 'var(--tekst-2)' }}>
+                Najtaniej
+              </p>
+              <p className="kwota display mt-1 text-[2.75rem] font-semibold leading-none">
+                {zl(najtaniej)}
+              </p>
+              <p className="mt-3 text-sm" style={{ color: 'var(--tekst-2)' }}>
+                {oferty.length} {odmianaOfert(oferty.length)}
+                {najdrozej !== null && najdrozej > najtaniej ? (
+                  <>
+                    , najdroższa <span className="kwota">{zl(najdrozej)}</span>
+                  </>
+                ) : null}
+              </p>
+            </div>
           ) : (
-            <p className="mt-4" style={{ color: 'var(--tekst-slaby)' }}>
-              Na razie bez ofert.
+            <p className="mt-7" style={{ color: 'var(--tekst-2)' }}>
+              Na razie bez ofert. Dodaj tytuł do obserwowanych, a sprawdzę
+              za Ciebie.
             </p>
           )}
         </div>
@@ -262,9 +283,14 @@ export default async function StronaKsiazki({
       <ZakladkiOfert grupy={grupy} />
 
       {k.opis ? (
-        <section className="mt-10 max-w-3xl">
-          <h2 className="tytul text-xl font-bold mb-3">Opis</h2>
-          <div className="space-y-3 leading-relaxed" style={{ color: 'var(--tekst-slaby)' }}>
+        <section className="mt-12 max-w-[62ch]">
+          <h2
+            className="display border-b pb-3 text-sm font-semibold"
+            style={{ borderColor: 'var(--linia)' }}
+          >
+            Opis
+          </h2>
+          <div className="mt-4 space-y-4 leading-relaxed">
             {k.opis.split('\n').filter(Boolean).map((akapit, i) => (
               <p key={i}>{akapit}</p>
             ))}

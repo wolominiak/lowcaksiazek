@@ -43,9 +43,25 @@ export function pogrupuj(oferty: OfertaWidok[]): Grupa[] {
   for (const format of KOLEJNOSC_FORMATOW) {
     const lista = oferty
       .filter((o) => o.format === format)
-      .sort((a, b) => a.cena - b.cena);
+      /*
+       * Oferty abonamentowe ZAWSZE na koncu, niezaleznie od kwoty.
+       *
+       * 22,90 zl w Audiotece to miesieczna oplata za dostep do calego
+       * katalogu, a nie cena tego tytulu. Postawiona na pierwszym
+       * miejscu zabralaby zolte wyroznienie prawdziwej najtanszej
+       * ofercie i obiecywala kwote, ktorej za te ksiazke nie da sie
+       * zaplacic. Zostaje na liscie, bo dla kogos z abonamentem jest
+       * uzyteczna - ale nie udaje najlepszej ceny.
+       */
+      .sort((a, b) => {
+        if (a.abonament !== b.abonament) return a.abonament ? 1 : -1;
+        return a.cena - b.cena;
+      });
     if (lista.length === 0) continue;
-    grupy.push({ format, oferty: lista, najtansza: lista[0].cena });
+
+    const kupne = lista.filter((o) => !o.abonament);
+    const najtansza = (kupne.length > 0 ? kupne : lista)[0].cena;
+    grupy.push({ format, oferty: lista, najtansza });
   }
   return grupy;
 }

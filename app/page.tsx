@@ -1,5 +1,6 @@
 import { Szukajka } from '@/components/Szukajka';
 import { KartaKsiazki } from '@/components/KartaKsiazki';
+import { PrzykladRozrzutu, type Przyklad } from '@/components/PrzykladRozrzutu';
 import { baza, type Ksiazka } from '@/lib/supabase';
 
 // Strona glowna odswieza sie co godzine - ceny zmieniaja sie czesto,
@@ -7,40 +8,64 @@ import { baza, type Ksiazka } from '@/lib/supabase';
 export const revalidate = 3600;
 
 export default async function Strona() {
-  // Blad bazy nie moze wywracac strony glownej - wyszukiwarka ma
-  // dzialac nawet wtedy, gdy lista nowosci sie nie zaladuje.
-  const { data, error } = await baza
-    .from('ksiazki')
-    .select('id, slug, tytul, podtytul, autor_tekst, okladka_url, cena_min, ofert, formaty')
-    .eq('indeksowalna', true)
-    .order('utworzono', { ascending: false })
-    .limit(8);
+  /*
+   * Oba zapytania naraz. Zadne z nich nie moze wywrocic strony:
+   * wyszukiwarka jest tu najwazniejsza i ma dzialac nawet wtedy,
+   * gdy baza nie odpowie.
+   */
+  const [wynikPrzyklad, wynikNowosci] = await Promise.all([
+    baza.rpc('przyklad_rozrzutu'),
+    baza
+      .from('ksiazki')
+      .select('id, slug, tytul, podtytul, autor_tekst, okladka_url, cena_min, ofert, formaty')
+      .eq('indeksowalna', true)
+      .order('utworzono', { ascending: false })
+      .limit(10),
+  ]);
 
-  if (error) {
-    console.error('Strona glowna, lista nowosci:', error.message);
+  if (wynikPrzyklad.error) {
+    console.error('Strona glowna, przyklad rozrzutu:', wynikPrzyklad.error.message);
+  }
+  if (wynikNowosci.error) {
+    console.error('Strona glowna, lista nowosci:', wynikNowosci.error.message);
   }
 
-  const nowosci = (data ?? []) as Ksiazka[];
+  const przyklad = (wynikPrzyklad.data as Przyklad | null) ?? null;
+  const nowosci = (wynikNowosci.data ?? []) as Ksiazka[];
 
   return (
     <>
-      <section className="py-10 sm:py-16">
-        <h1 className="tytul text-4xl sm:text-5xl font-bold tracking-tight">
-          Znajdź najtańsze <em>wydanie</em>.
-        </h1>
-        <p className="mt-3 max-w-2xl text-lg" style={{ color: 'var(--tekst-slaby)' }}>
-          Papier, ebook i audiobook obok siebie. Ceny z kilkudziesięciu
-          księgarni, bez reklam i bez zakładania konta.
-        </p>
-        <div className="mt-6 max-w-2xl">
-          <Szukajka />
+      {/*
+       * Naglowek zadaje pytanie, a przyklad obok odpowiada na nie
+       * prawdziwymi liczbami. Stad uklad dwukolumnowy: po lewej
+       * pytanie i wyszukiwarka, po prawej dowod, ze jest o co pytac.
+       */}
+      <section className="grid items-start gap-10 pb-10 pt-2 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pb-14 lg:pt-6">
+        <div>
+          <h1 className="display-xl text-[2.5rem] font-semibold sm:text-[3.25rem]">
+            Ile naprawdę kosztuje ta książka?
+          </h1>
+          <p className="mt-5 max-w-prose text-lg leading-relaxed" style={{ color: 'var(--tekst-2)' }}>
+            Papier, ebook i audiobook obok siebie, w jednej kolumnie cen.
+            Bez reklam i bez zakładania konta.
+          </p>
+          <div className="mt-7">
+            <Szukajka duza />
+          </div>
         </div>
+
+        {przyklad ? <PrzykladRozrzutu p={przyklad} /> : null}
       </section>
 
       {nowosci.length > 0 ? (
         <section>
-          <h2 className="tytul text-2xl font-bold mb-4">Ostatnio dodane</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <h2
+            className="display border-b pb-3 text-sm font-semibold"
+            style={{ borderColor: 'var(--linia)' }}
+          >
+            Ostatnio dodane
+          </h2>
+          <div>
             {nowosci.map((k) => (
               <KartaKsiazki key={k.id} k={k} />
             ))}

@@ -45,22 +45,38 @@ export function odmianaOfert(n: number): string {
   return 'ofert';
 }
 
-type ZCena = { cena: number; format: Format };
+type ZCena = {
+  cena: number;
+  format: Format;
+  abonament?: boolean;
+  sklepy?: { abonament?: boolean } | null;
+};
+
+/** Oferta abonamentowa - rozpoznawana niezaleznie od ksztaltu rekordu. */
+function zAbonamentu(o: ZCena): boolean {
+  return o.abonament ?? o.sklepy?.abonament ?? false;
+}
 
 /**
- * Najnizsza cena - Z POMINIECIEM egzemplarzy uzywanych.
+ * Najnizsza cena - Z POMINIECIEM egzemplarzy uzywanych
+ * ORAZ ofert abonamentowych.
  *
- * "Najtaniej" w naglowku i w wynikach Google ma dotyczyc nowej
- * ksiazki. Wliczanie antykwarycznych obnizaloby te liczbe do poziomu,
- * ktorego nie da sie uzyskac kupujac nowa - a to dokladnie ten rodzaj
- * obietnicy, ktory kosztuje zaufanie po kliknieciu.
+ * "Najtaniej" w naglowku i w wynikach Google ma dotyczyc kwoty, ktora
+ * czytelnik naprawde zaplaci za te ksiazke. Dwa rodzaje ofert tego
+ * nie spelniaja:
  *
- * Gdy NIE MA nic poza uzywanymi, bierzemy je: lepiej pokazac cene
- * niz nic.
+ *   - antykwaryczne, bo obietnica dotyczy nowego egzemplarza;
+ *   - abonamentowe, bo 22,90 zl w Audiotece to miesieczna oplata za
+ *     dostep do calego katalogu, a nie cena tego tytulu. Pokazanie jej
+ *     jako najnizszej ceny jest nieprawda, ktora czytelnik wychwyci
+ *     przy pierwszym kliknieciu - i wlasnie taka nieprawda kosztuje
+ *     zaufanie najwiecej, bo wyglada na celowa.
+ *
+ * Gdy NIE MA nic poza nimi, bierzemy je: lepiej pokazac cene niz nic.
  */
 export function najnizszaCena(oferty: ZCena[]): number | null {
-  const nowe = oferty.filter((o) => o.format !== 'uzywana');
-  const pula = nowe.length > 0 ? nowe : oferty;
+  const kupne = oferty.filter((o) => o.format !== 'uzywana' && !zAbonamentu(o));
+  const pula = kupne.length > 0 ? kupne : oferty;
   if (pula.length === 0) return null;
   return pula.reduce((min, o) => (o.cena < min ? o.cena : min), pula[0].cena);
 }

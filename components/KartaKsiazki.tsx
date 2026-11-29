@@ -1,17 +1,25 @@
 import Link from 'next/link';
 import type { Ksiazka } from '@/lib/supabase';
-import { PODPISY_FORMATOW, zlotowki } from '@/lib/format';
+import { PODPISY_FORMATOW, zl, odmianaOfert } from '@/lib/format';
 
+/**
+ * Pozycja na liscie.
+ *
+ * Swiadomie RZAD, nie kafelek. Listy w tym serwisie czyta sie po to,
+ * zeby porownac ceny - a ceny porownuje sie w kolumnie, jedna pod
+ * druga. W siatce identycznych kafelkow kwota ladowalaby za kazdym
+ * razem w innym miejscu i trzeba by jej szukac wzrokiem.
+ */
 export function KartaKsiazki({ k }: { k: Ksiazka }) {
   return (
     <Link
       href={`/ksiazka/${k.slug}`}
-      className="group flex gap-4 rounded-xl border p-4 transition-shadow hover:shadow-md"
-      style={{ borderColor: 'var(--ramka)', background: 'var(--karta)' }}
+      className="group flex items-start gap-4 border-b py-5 transition-colors"
+      style={{ borderColor: 'var(--linia)' }}
     >
       <div
-        className="h-28 w-20 shrink-0 overflow-hidden rounded"
-        style={{ background: 'var(--color-papier-ciemny)' }}
+        className="h-24 w-16 shrink-0 overflow-hidden"
+        style={{ background: 'var(--tlo-panel)' }}
       >
         {k.okladka_url ? (
           /* eslint-disable-next-line @next/next/no-img-element */
@@ -25,47 +33,36 @@ export function KartaKsiazki({ k }: { k: Ksiazka }) {
       </div>
 
       <div className="min-w-0 flex-1">
-        <h3 className="tytul text-lg leading-snug group-hover:underline underline-offset-4">
+        <h3 className="display text-[1.0625rem] font-semibold leading-snug group-hover:underline underline-offset-4 decoration-2">
           {k.tytul}
         </h3>
-        {k.podtytul ? (
-          <p className="text-sm" style={{ color: 'var(--tekst-slaby)' }}>
-            {k.podtytul}
-          </p>
-        ) : null}
         {k.autor_tekst ? (
-          <p className="mt-1 text-sm" style={{ color: 'var(--tekst-slaby)' }}>
+          <p className="mt-0.5 text-sm" style={{ color: 'var(--tekst-2)' }}>
             {k.autor_tekst}
           </p>
         ) : null}
 
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          {k.cena_min !== null ? (
-            <span className="text-lg font-semibold" style={{ color: 'var(--color-zielen)' }}>
-              od {zlotowki(k.cena_min)}
-            </span>
-          ) : null}
-          {k.ofert > 0 ? (
-            <span className="text-sm" style={{ color: 'var(--tekst-slaby)' }}>
-              {k.ofert} {k.ofert === 1 ? 'oferta' : 'ofert'}
-            </span>
-          ) : null}
-        </div>
-
         {k.formaty?.length ? (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {k.formaty.map((f) => (
-              <span
-                key={f}
-                className="rounded px-2 py-0.5 text-xs"
-                style={{ background: 'var(--color-papier-ciemny)', color: 'var(--color-atrament)' }}
-              >
-                {PODPISY_FORMATOW[f]}
-              </span>
-            ))}
-          </div>
+          <p className="mt-2 text-sm" style={{ color: 'var(--tekst-2)' }}>
+            {k.formaty.map((f) => PODPISY_FORMATOW[f]).join(', ')}
+          </p>
         ) : null}
       </div>
+
+      {/*
+       * Kolumna cen. Stala szerokosc i wyrownanie do prawej, zeby
+       * kwoty na calej liscie staly jedna pod druga.
+       */}
+      {k.cena_min !== null ? (
+        <div className="w-24 shrink-0 text-right">
+          <span className="kwota block text-lg font-semibold leading-none">
+            {zl(k.cena_min)}
+          </span>
+          <span className="mt-1 block text-xs" style={{ color: 'var(--tekst-2)' }}>
+            {k.ofert > 1 ? `${k.ofert} ${odmianaOfert(k.ofert)}` : 'jedna oferta'}
+          </span>
+        </div>
+      ) : null}
     </Link>
   );
 }
