@@ -1,0 +1,53 @@
+# Podglad odpowiedzi BUY.BOX - uruchamiany recznie z zakladki Actions.
+#
+# NIC NIE ZAPISUJE do bazy. Pyta API o jeden tytul i wypisuje, ktore
+# ksiegarnie wrocily z jaka cena.
+#
+# Po co: feedy daja ceny tylko tych ksiegarni, ktore publikuja pliki
+# produktowe. API zwraca oferty WSZYSTKICH ksiegarni partnera, takze
+# tych bez feedu - Empika miedzy innymi. Ten przeplyw pokazuje, kto
+# naprawde wraca, zamiast opierac decyzje na przypuszczeniu.
+
+name: Podglad BUY.BOX
+
+on:
+  workflow_dispatch:
+    inputs:
+      tytul:
+        description: 'Tytul ksiazki, np. Chłopki'
+        required: false
+        default: 'Chłopki'
+      autor:
+        description: 'Autor (pomaga odsiac inne ksiazki o tym samym tytule)'
+        required: false
+        default: 'Kuciel-Frydryszak'
+      oid:
+        description: 'Albo identyfikator produktu w BUY.BOX zamiast tytulu'
+        required: false
+        default: ''
+
+jobs:
+  podglad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalacja
+        run: npm ci
+
+      - name: Zapytanie do BUY.BOX
+        env:
+          BUYBOX_ID: ${{ secrets.BUYBOX_ID }}
+        run: |
+          if [ -n "${{ inputs.oid }}" ]; then
+            npm run buybox -- --oid="${{ inputs.oid }}"
+          else
+            npm run buybox -- --tytul="${{ inputs.tytul }}" --autor="${{ inputs.autor }}"
+          fi

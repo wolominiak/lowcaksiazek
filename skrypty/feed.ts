@@ -76,6 +76,22 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
   const odrzucone: Wezel[] = [];
   const ileOdrzuconych = Number(argumenty.get('odrzucone') ?? 0);
 
+  /*
+   * TRYB KATEGORII.
+   *
+   * Feed TaniaKsiazka zawiera caly asortyment sklepu - po pierwszym
+   * imporcie w katalogu wyladowalo 11 535 puzzli, brelokow i kubkow,
+   * kazdy z wlasna strona ksiazki. Odsianie ich po tytule to
+   * zgadywanie; kategoria podana przez sklep jest faktem.
+   *
+   * Ten tryb przechodzi przez feed i zlicza kategorie, zamiast
+   * pokazywac kilka przykladowych ofert. Na tej podstawie da sie
+   * napisac filtr, ktory nie wpuszcza smieci do bazy, zamiast
+   * sprzatac je po fakcie.
+   */
+  const ileKategorii = Number(argumenty.get('kategorie') ?? 0);
+  const kategorie = new Map<string, { ile: number; przyklad: string; prefiks: string }>();
+
   for await (const rekord of czytajRekordy(odpowiedz.body, f.rekord ?? 'o')) {
     stat.przejrzanych++;
     const { oferta, powod } = zRekordu(rekord, f, klucz);
@@ -88,7 +104,44 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
       stat[powod]++;
       if (odrzucone.length < ileOdrzuconych) odrzucone.push(rekord);
     }
+    if (ileKategorii > 0) {
+      const nazwa =
+        dziecko(rekord, 'cat')?.tekst.trim() ||
+        zbierzPola(rekord)['Kategoria']?.trim() ||
+        '(brak kategorii)';
+      const wpis = kategorie.get(nazwa);
+      if (wpis) {
+        wpis.ile++;
+      } else {
+        kategorie.set(nazwa, {
+          ile: 1,
+          przyklad: (dziecko(rekord, 'name')?.tekst ?? '').slice(0, 44),
+          prefiks: (oferta?.isbn ?? '').slice(0, 3) || '-',
+        });
+      }
+      if (stat.przejrzanych >= ileKategorii) break;
+      continue;
+    }
+
     if (stat.przejrzanych >= ile * 5 && przyklady.length >= ile) break;
+  }
+
+  if (ileKategorii > 0) {
+    const lista = [...kategorie.entries()].sort((a, b) => b[1].ile - a[1].ile);
+    console.log(`KATEGORIE W PIERWSZYCH ${stat.przejrzanych} REKORDACH`);
+    console.log('-'.repeat(74));
+    console.log(kropki('ile', 8) + kropki('nr', 5) + kropki('kategoria', 30) + 'przyklad');
+    console.log('-'.repeat(74));
+    for (const [nazwa, w] of lista.slice(0, 60)) {
+      console.log(
+        kropki(String(w.ile), 8) + kropki(w.prefiks, 5) +
+        kropki(nazwa, 30) + kropki(w.przyklad, 30)
+      );
+    }
+    console.log('-'.repeat(74));
+    console.log(`roznych kategorii: ${lista.length}`);
+    console.log('Kolumna "nr" to pierwsze trzy cyfry numeru: 978/979 = ksiazka.');
+    return;
   }
 
   if (przyklady.length === 0) {

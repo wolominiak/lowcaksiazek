@@ -24,6 +24,10 @@ on:
         description: 'Ile odrzuconych rekordow rozebrac na pola (0 = nie pokazuj)'
         required: false
         default: '0'
+      kategorie:
+        description: 'Zlicz kategorie w tylu pierwszych rekordach (0 = nie zliczaj). Do odsiewania towarow z feedu.'
+        required: false
+        default: '0'
 
 jobs:
   podglad:
@@ -47,7 +51,7 @@ jobs:
       - name: Podglad feedu
         run: |
           if [ -z "${{ inputs.zrodlo }}" ]; then
-            npm run feed -- --wszystkie --ile=${{ inputs.ile }} --odrzucone=${{ inputs.odrzucone }}
+            npm run feed -- --wszystkie --ile=${{ inputs.ile }} --odrzucone=${{ inputs.odrzucone }} --kategorie=${{ inputs.kategorie }}
           else
-            npm run feed -- --zrodlo=${{ inputs.zrodlo }} --ile=${{ inputs.ile }} --odrzucone=${{ inputs.odrzucone }}
+            npm run feed -- --zrodlo=${{ inputs.zrodlo }} --ile=${{ inputs.ile }} --odrzucone=${{ inputs.odrzucone }} --kategorie=${{ inputs.kategorie }}
           fi
