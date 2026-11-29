@@ -7,6 +7,7 @@ import { baza } from '@/lib/supabase';
 import { zl, najnizszaCena, najwyzszaCena, odmianaOfert } from '@/lib/format';
 import { ZakladkiOfert } from '@/components/ZakladkiOfert';
 import { pogrupuj, type OfertaWidok } from '@/lib/oferty';
+import { adresOkladki } from '@/lib/okladki';
 
 export const revalidate = 3600;
 
@@ -236,7 +237,15 @@ export default async function StronaKsiazki({
         >
           {k.okladka_url ? (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={k.okladka_url} alt="" className="h-full w-full object-cover" />
+            <img
+              src={adresOkladki(k.okladka_url) ?? k.okladka_url}
+              alt=""
+              className="h-full w-full object-cover"
+              /* Okladka jest najwiekszym obrazem nad zagieciem, wiec
+                 nigdy lazy - to ona decyduje o odczuciu szybkosci. */
+              fetchPriority="high"
+              decoding="async"
+            />
           ) : null}
         </div>
 
@@ -284,20 +293,39 @@ export default async function StronaKsiazki({
            */}
           {najtaniej !== null ? (
             <div className="mt-7">
-              <p className="text-sm" style={{ color: 'var(--tekst-2)' }}>
+              {/*
+                * Zolta naklejka, ta sama co przy najtanszej ofercie
+                * w zakladkach nizej. Jeden sposob oznaczania w calym
+                * serwisie, nie drugi wymyslony tutaj.
+                */}
+              <span className="naklejka inline-block px-2 py-0.5 text-sm font-medium">
                 Najtaniej
-              </p>
-              <p className="kwota display mt-1 text-[2.75rem] font-semibold leading-none">
+              </span>
+              <p className="kwota display mt-2 text-[2.75rem] font-semibold leading-none">
                 {zl(najtaniej)}
               </p>
               <p className="mt-3 text-sm" style={{ color: 'var(--tekst-2)' }}>
                 {oferty.length} {odmianaOfert(oferty.length)}
                 {najdrozej !== null && najdrozej > najtaniej ? (
                   <>
-                    , najdroższa <span className="kwota">{zl(najdrozej)}</span>
+                    , najdroższa{' '}
+                    <span className="kwota font-medium" style={{ color: 'var(--uwaga)' }}>
+                      {zl(najdrozej)}
+                    </span>
                   </>
                 ) : null}
               </p>
+              {/*
+                * Roznica slownie. Czerwona kwota mowi "tyle kosztuje
+                * najdrozej", ale pracuje dopiero wtedy, gdy obok stoi,
+                * ile sie na tym traci. Ponizej zlotowki nie pokazujemy -
+                * "taniej o 0,30 zl" osmiesza obietnice.
+                */}
+              {najdrozej !== null && najdrozej - najtaniej >= 1 ? (
+                <p className="mt-1 text-sm font-medium" style={{ color: 'var(--taniej)' }}>
+                  Oszczędzasz {zl(najdrozej - najtaniej)}
+                </p>
+              ) : null}
             </div>
           ) : (
             <p className="mt-7" style={{ color: 'var(--tekst-2)' }}>

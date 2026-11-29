@@ -80,6 +80,13 @@
   --zakreslacz: var(--color-zakreslacz);
   --na-zakreslaczu: var(--color-atrament);
   --taniej:     var(--color-taniej);
+  /*
+   * Kwota, ktora czytelnik by przeplacil. Ceglasty, nie czerwien
+   * alarmu - oferta drozsza nie jest bledem, tylko gorszym wyborem.
+   * Pelna czerwien w tym miejscu czytalaby sie jak ostrzezenie
+   * o czyms zepsutym.
+   */
+  --uwaga:      var(--color-uwaga);
 
   --font-fraunces: 'Fraunces';
   --font-plex: 'IBM Plex Sans';
@@ -95,6 +102,8 @@
     --tekst-2:   #94a0b8;
     --linia:     #222d42;
     --taniej:    #3ddc97;
+    /* #b42318 na granacie schodzi ponizej czytelnosci. */
+    --uwaga:     #ff8b82;
   }
 }
 
@@ -105,6 +114,7 @@
   --tekst-2:   #94a0b8;
   --linia:     #222d42;
   --taniej:    #3ddc97;
+  --uwaga:     #ff8b82;
 }
 
 html {

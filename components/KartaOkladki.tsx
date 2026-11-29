@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { zl } from '@/lib/format';
+import { adresOkladki } from '@/lib/okladki';
 
 export type PozycjaOkladkowa = {
   slug: string;
@@ -30,7 +31,7 @@ export function KartaOkladki({ k, szerokosc = 'w-40' }: { k: PozycjaOkladkowa; s
         {k.okladka_url ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
-            src={k.okladka_url}
+            src={adresOkladki(k.okladka_url) ?? k.okladka_url}
             alt=""
             loading="lazy"
             decoding="async"

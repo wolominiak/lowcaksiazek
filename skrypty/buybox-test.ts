@@ -10,6 +10,7 @@
  */
 
 import { celDozwolony, kluczSklepu } from '../lib/buybox';
+import { adresOkladki, hostDozwolony } from '../lib/okladki';
 
 let bledow = 0;
 
@@ -50,6 +51,44 @@ sprawdz('smieci zamiast adresu - ODRZUCONE',
   celDozwolony('nie-adres'), false);
 sprawdz('pusty adres - ODRZUCONY',
   celDozwolony(''), false);
+
+console.log('\nPOSREDNIK OKLADEK - tylko serwery okladek ksiegarn\n');
+/*
+ * Ta sama klasa problemu co przekierowanie wyzej. Trasa, ktora pobiera
+ * dowolny adres podany w zapytaniu, jest otwartym posrednikiem: da sie
+ * przez nia pukac do adresow wewnetrznych chmury albo przepuszczac
+ * cudzy ruch na nasz rachunek.
+ */
+sprawdz('serwer okladek TaniejKsiazki',
+  hostDozwolony('https://cf-tk.statiki.pl/images/a.jpg'), true);
+sprawdz('serwer okladek Publio',
+  hostDozwolony('https://publio.pl/files/product/medium/a.webp'), true);
+sprawdz('obca domena - ODRZUCONA',
+  hostDozwolony('https://zly.example/obrazek.jpg'), false);
+sprawdz('adres wewnetrzny chmury - ODRZUCONY',
+  hostDozwolony('https://169.254.169.254/latest/meta-data/'), false);
+sprawdz('localhost - ODRZUCONY',
+  hostDozwolony('http://localhost:3000/'), false);
+sprawdz('podszywanie sie nazwa hosta - ODRZUCONE',
+  hostDozwolony('https://publio.pl.zly.example/a.jpg'), false);
+sprawdz('http zamiast https - ODRZUCONE',
+  hostDozwolony('http://publio.pl/a.jpg'), false);
+sprawdz('smieci zamiast adresu - ODRZUCONE',
+  hostDozwolony('nie-adres'), false);
+
+sprawdz('znany host idzie przez nasza trase',
+  adresOkladki('https://publio.pl/a.webp'),
+  '/api/okladka?a=' + encodeURIComponent('https://publio.pl/a.webp'));
+/*
+ * Nowy feed doklada nowy serwer okladek. Taki adres ma chodzic po
+ * staremu - wolniej, ale chodzic. Zniknieta okladka byloby gorsza
+ * od wolnej.
+ */
+sprawdz('nieznany host zostaje bez zmiany',
+  adresOkladki('https://nowy-sklep.example/a.jpg'),
+  'https://nowy-sklep.example/a.jpg');
+sprawdz('brak okladki zostaje brakiem',
+  adresOkladki(null), null);
 
 console.log('\n' + '='.repeat(58));
 console.log(bledow === 0 ? 'WSZYSTKIE PRZESZLY' : `BLEDOW: ${bledow}`);

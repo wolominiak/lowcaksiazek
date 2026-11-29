@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Ksiazka } from '@/lib/supabase';
 import { PODPISY_FORMATOW, zl, odmianaOfert } from '@/lib/format';
+import { adresOkladki } from '@/lib/okladki';
 
 /**
  * Pozycja na liscie.
@@ -24,10 +25,11 @@ export function KartaKsiazki({ k }: { k: Ksiazka }) {
         {k.okladka_url ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
-            src={k.okladka_url}
+            src={adresOkladki(k.okladka_url) ?? k.okladka_url}
             alt=""
             className="h-full w-full object-cover"
             loading="lazy"
+            decoding="async"
           />
         ) : null}
       </div>
