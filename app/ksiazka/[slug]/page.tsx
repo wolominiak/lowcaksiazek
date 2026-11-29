@@ -1,24 +1,22 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { baza } from '@/lib/supabase';
+import { zl, najnizszaCena, najwyzszaCena, odmianaOfert } from '@/lib/format';
 import {
-  PODPISY_FORMATOW,
-  zl,
-  odmianaOfert,
-  najnizszaCena,
-  najwyzszaCena,
-} from '@/lib/format';
-import type { Format } from '@/lib/supabase';
+  ZakladkiOfert,
+  pogrupuj,
+  type OfertaWidok,
+} from '@/components/ZakladkiOfert';
 
 export const revalidate = 3600;
 
 type Oferta = {
   id: number;
-  format: Format;
+  format: OfertaWidok['format'];
   cena: number;
   cena_katalogowa: number | null;
   url: string;
-  sklepy: { nazwa: string; abonament: boolean } | null;
+  sklepy: { nazwa: string; logo_url: string | null; abonament: boolean } | null;
 };
 
 type KsiazkaPelna = {
@@ -33,7 +31,7 @@ type KsiazkaPelna = {
   rok: number | null;
   cena_min: number | null;
   ofert: number;
-  formaty: Format[] | null;
+  formaty: string[] | null;
   indeksowalna: boolean;
   oferty: Oferta[] | null;
 };
@@ -51,7 +49,7 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
         'cena_min, ofert, formaty, indeksowalna, ' +
-        'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, abonament))'
+        'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, logo_url, abonament))'
     )
     .eq('slug', slug)
     .maybeSingle();
@@ -173,12 +171,17 @@ export default async function StronaKsiazki({
     daneStrukturalne.image = k.okladka_url;
   }
 
-  const wgFormatu = new Map<Format, Oferta[]>();
-  for (const o of oferty) {
-    const lista = wgFormatu.get(o.format) ?? [];
-    lista.push(o);
-    wgFormatu.set(o.format, lista);
-  }
+  // Oferty w ksztalcie, ktorego oczekuje komponent zakladek.
+  const doWidoku: OfertaWidok[] = oferty.map((o) => ({
+    id: o.id,
+    format: o.format,
+    cena: o.cena,
+    url: o.url,
+    sklep: o.sklepy?.nazwa ?? 'Księgarnia',
+    logo: o.sklepy?.logo_url ?? null,
+    abonament: o.sklepy?.abonament ?? false,
+  }));
+  const grupy = pogrupuj(doWidoku);
 
   return (
     <article className="py-4">
@@ -219,41 +222,7 @@ export default async function StronaKsiazki({
         </div>
       </div>
 
-      {[...wgFormatu.entries()].map(([format, lista]) => (
-        <section key={format} className="mt-8">
-          <h2 className="tytul text-xl font-bold mb-3">{PODPISY_FORMATOW[format]}</h2>
-          <ul className="space-y-2">
-            {lista.map((o) => (
-              <li
-                key={o.id}
-                className="flex items-center justify-between gap-4 rounded-lg border p-3"
-                style={{ borderColor: 'var(--ramka)', background: 'var(--karta)' }}
-              >
-                <div className="min-w-0">
-                  <span className="font-medium">{o.sklepy?.nazwa ?? 'Księgarnia'}</span>
-                  {o.sklepy?.abonament ? (
-                    <span className="ml-2 text-xs" style={{ color: 'var(--tekst-slaby)' }}>
-                      opłata miesięczna, nie cena książki
-                    </span>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-semibold">{zl(o.cena)}</span>
-                  <a
-                    href={o.url}
-                    rel="nofollow sponsored noopener"
-                    target="_blank"
-                    className="rounded-lg px-4 py-2 text-sm font-medium text-white"
-                    style={{ background: 'var(--color-akcent)' }}
-                  >
-                    Przejdź
-                  </a>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <ZakladkiOfert grupy={grupy} />
 
       {k.opis ? (
         <section className="mt-10 max-w-3xl">
