@@ -59,9 +59,29 @@ export function pogrupuj(oferty: OfertaWidok[]): Grupa[] {
       });
     if (lista.length === 0) continue;
 
-    const kupne = lista.filter((o) => !o.abonament);
-    const najtansza = (kupne.length > 0 ? kupne : lista)[0].cena;
-    grupy.push({ format, oferty: lista, najtansza });
+    /*
+     * JEDNA KSIEGARNIA RAZ, z najnizsza cena.
+     *
+     * Ten sam sklep potrafi miec kilka ofert na ten sam tytul, bo
+     * sprzedaje rozne wydania: "Wampir" Reymonta ma w Gandalfie trzy
+     * pozycje po 32,35, 41,94 i 42,79 zl. Formalnie to rozne produkty,
+     * ale na liscie porownania cen wyglada to na blad, a czytelnika
+     * interesuje jedna liczba: ile najmniej zaplaci w tym sklepie.
+     *
+     * Lista jest juz posortowana - abonamenty na koncu, reszta po
+     * cenie rosnaco - wiec pierwsza oferta kazdego sklepu jest ta
+     * wlasciwa.
+     */
+    const widziane = new Set<string>();
+    const bezPowtorzen = lista.filter((o) => {
+      if (widziane.has(o.sklep)) return false;
+      widziane.add(o.sklep);
+      return true;
+    });
+
+    const kupne = bezPowtorzen.filter((o) => !o.abonament);
+    const najtansza = (kupne.length > 0 ? kupne : bezPowtorzen)[0].cena;
+    grupy.push({ format, oferty: bezPowtorzen, najtansza });
   }
   return grupy;
 }
