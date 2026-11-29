@@ -2,11 +2,8 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { baza } from '@/lib/supabase';
 import { zl, najnizszaCena, najwyzszaCena, odmianaOfert } from '@/lib/format';
-import {
-  ZakladkiOfert,
-  pogrupuj,
-  type OfertaWidok,
-} from '@/components/ZakladkiOfert';
+import { ZakladkiOfert } from '@/components/ZakladkiOfert';
+import { pogrupuj, type OfertaWidok } from '@/lib/oferty';
 
 export const revalidate = 3600;
 
