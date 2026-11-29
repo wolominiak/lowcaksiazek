@@ -10,10 +10,22 @@ export const NA_PLIK = 20000;
 
 export const BAZOWY = 'https://lowcaksiazek.pl';
 
-export function naglowkiXml() {
+/**
+ * Naglowki mapy strony.
+ *
+ * Plik NADRZEDNY musi odswiezac sie szybko, bo to on mowi Google,
+ * ILE jest czesci. Przy dobowym cache Google widzial piec plikow
+ * (100 000 adresow) jeszcze dlugo po tym, jak katalog urosl do
+ * 201 103 pozycji, czyli jedenastu czesci - a brakujace szescdziesiat
+ * tysiecy stron po prostu nie istnialo dla wyszukiwarki.
+ *
+ * Same czesci moga lezec w cache dlugo: ich zawartosc zmienia sie
+ * powoli, a jest ich duzo i sa duze.
+ */
+export function naglowkiXml(sekundy = 86400) {
   return {
     'Content-Type': 'application/xml; charset=utf-8',
-    'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+    'Cache-Control': `public, max-age=600, s-maxage=${sekundy}`,
   };
 }
 
