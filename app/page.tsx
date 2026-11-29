@@ -1,48 +1,54 @@
+import Link from 'next/link';
 import { Szukajka } from '@/components/Szukajka';
-import { KartaKsiazki } from '@/components/KartaKsiazki';
+import { Szyna } from '@/components/Szyna';
+import { KartaOkladki, type PozycjaOkladkowa } from '@/components/KartaOkladki';
 import { PrzykladRozrzutu, type Przyklad } from '@/components/PrzykladRozrzutu';
-import { baza, type Ksiazka } from '@/lib/supabase';
+import { baza } from '@/lib/supabase';
 
-// Strona glowna odswieza sie co godzine - ceny zmieniaja sie czesto,
-// ale nie na tyle, zeby renderowac ja przy kazdym wejsciu.
 export const revalidate = 3600;
+
+const FORMATY = [
+  { klucz: 'papier',    adres: '/format/papier',     nazwa: 'Książki papierowe', opis: 'Wydania drukowane' },
+  { klucz: 'ebook',     adres: '/format/ebooki',     nazwa: 'Ebooki',            opis: 'Na czytnik i telefon' },
+  { klucz: 'audiobook', adres: '/format/audiobooki', nazwa: 'Audiobooki',        opis: 'Do słuchania' },
+] as const;
+
+function liczba(n: number): string {
+  return n.toLocaleString('pl-PL');
+}
 
 export default async function Strona() {
   /*
-   * Oba zapytania naraz. Zadne z nich nie moze wywrocic strony:
+   * Wszystko naraz. Zadne z tych zapytan nie moze wywrocic strony -
    * wyszukiwarka jest tu najwazniejsza i ma dzialac nawet wtedy,
-   * gdy baza nie odpowie.
+   * gdy ktorakolwiek lista sie nie zaladuje.
    */
-  const [wynikPrzyklad, wynikNowosci] = await Promise.all([
+  const [przyk, liczby, nowe, tanieEbooki, tanieAudio] = await Promise.all([
     baza.rpc('przyklad_rozrzutu'),
-    baza
-      .from('ksiazki')
-      .select('id, slug, tytul, podtytul, autor_tekst, okladka_url, cena_min, ofert, formaty')
-      .eq('indeksowalna', true)
-      .order('utworzono', { ascending: false })
-      .limit(10),
+    baza.rpc('liczby_formatow'),
+    baza.rpc('ksiazki_formatu', { p_format: 'papier', p_porzadek: 'nowe', p_limit: 18 }),
+    baza.rpc('ksiazki_formatu', { p_format: 'ebook', p_porzadek: 'cena', p_limit: 18, p_od_ceny: 5, p_do_ceny: 15 }),
+    baza.rpc('ksiazki_formatu', { p_format: 'audiobook', p_porzadek: 'cena', p_limit: 18, p_od_ceny: 5, p_do_ceny: 25 }),
   ]);
 
-  if (wynikPrzyklad.error) {
-    console.error('Strona glowna, przyklad rozrzutu:', wynikPrzyklad.error.message);
-  }
-  if (wynikNowosci.error) {
-    console.error('Strona glowna, lista nowosci:', wynikNowosci.error.message);
+  for (const [nazwa, w] of [
+    ['przyklad', przyk], ['liczby', liczby], ['nowosci', nowe],
+    ['tanie ebooki', tanieEbooki], ['tanie audiobooki', tanieAudio],
+  ] as const) {
+    if (w.error) console.error(`Strona glowna, ${nazwa}:`, w.error.message);
   }
 
-  const przyklad = (wynikPrzyklad.data as Przyklad | null) ?? null;
-  const nowosci = (wynikNowosci.data ?? []) as Ksiazka[];
+  const przyklad = (przyk.data as Przyklad | null) ?? null;
+  const ile = (liczby.data as Record<string, number> | null) ?? {};
+  const listaNowe = (nowe.data ?? []) as PozycjaOkladkowa[];
+  const listaEbooki = (tanieEbooki.data ?? []) as PozycjaOkladkowa[];
+  const listaAudio = (tanieAudio.data ?? []) as PozycjaOkladkowa[];
 
   return (
     <>
-      {/*
-       * Naglowek zadaje pytanie, a przyklad obok odpowiada na nie
-       * prawdziwymi liczbami. Stad uklad dwukolumnowy: po lewej
-       * pytanie i wyszukiwarka, po prawej dowod, ze jest o co pytac.
-       */}
-      <section className="grid items-start gap-10 pb-10 pt-2 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pb-14 lg:pt-6">
+      <section className="grid items-start gap-10 pb-10 pt-2 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pb-12 lg:pt-6">
         <div>
-          <h1 className="display-xl text-[2.5rem] font-semibold sm:text-[3.25rem]">
+          <h1 className="display-xl text-[2.25rem] font-semibold sm:text-[3rem]">
             Ile naprawdę kosztuje ta książka?
           </h1>
           <p className="mt-5 max-w-prose text-lg leading-relaxed" style={{ color: 'var(--tekst-2)' }}>
@@ -57,21 +63,62 @@ export default async function Strona() {
         {przyklad ? <PrzykladRozrzutu p={przyklad} /> : null}
       </section>
 
-      {nowosci.length > 0 ? (
-        <section>
-          <h2
-            className="display border-b pb-3 text-sm font-semibold"
-            style={{ borderColor: 'var(--linia)' }}
+      {/* Wejscia w formaty z prawdziwymi licznikami. Liczba jest tu
+          informacja, nie ozdoba: mowi, czego naprawde warto tu szukac. */}
+      <nav aria-label="Formaty" className="grid gap-4 sm:grid-cols-3">
+        {FORMATY.map((f) => (
+          <Link
+            key={f.klucz}
+            href={f.adres}
+            className="panel group p-5 transition-colors hover:border-[var(--tekst)]"
           >
-            Ostatnio dodane
-          </h2>
-          <div>
-            {nowosci.map((k) => (
-              <KartaKsiazki key={k.id} k={k} />
-            ))}
-          </div>
-        </section>
+            <span className="display block text-lg font-semibold group-hover:underline underline-offset-4">
+              {f.nazwa}
+            </span>
+            <span className="mt-1 block text-sm" style={{ color: 'var(--tekst-2)' }}>
+              {f.opis}
+            </span>
+            <span className="kwota mt-4 block text-2xl font-semibold">
+              {liczba(ile[f.klucz] ?? 0)}
+            </span>
+            <span className="block text-sm" style={{ color: 'var(--tekst-2)' }}>
+              tytułów z cenami
+            </span>
+          </Link>
+        ))}
+      </nav>
+
+      {listaNowe.length > 0 ? (
+        <Szyna tytul="Ostatnio dodane" wiecej="/format/papier?sort=nowe">
+          {listaNowe.map((k) => <KartaOkladki key={k.slug} k={k} />)}
+        </Szyna>
       ) : null}
+
+      {listaEbooki.length > 0 ? (
+        <Szyna tytul="Ebooki do 15 zł" wiecej="/format/ebooki">
+          {listaEbooki.map((k) => <KartaOkladki key={k.slug} k={k} />)}
+        </Szyna>
+      ) : null}
+
+      {listaAudio.length > 0 ? (
+        <Szyna tytul="Audiobooki do 25 zł" wiecej="/format/audiobooki">
+          {listaAudio.map((k) => <KartaOkladki key={k.slug} k={k} />)}
+        </Szyna>
+      ) : null}
+
+      <section className="panel mt-14 p-6 sm:p-8">
+        <h2 className="display text-xl font-semibold">Skąd biorą się te ceny</h2>
+        <p className="mt-3 max-w-[62ch] leading-relaxed" style={{ color: 'var(--tekst-2)' }}>
+          Ceny pobieram prosto z plików, które księgarnie udostępniają do
+          porównywarek, i odświeżam je codziennie. Nie pokazuję cen
+          abonamentowych jako „najtaniej”, bo za tę kwotę nie kupisz tej
+          jednej książki. Przy każdym tytule widzisz, która księgarnia ma
+          go najtaniej - i nic poza tym.
+        </p>
+        <Link href="/jak-to-dziala" className="mt-5 inline-block underline underline-offset-4 decoration-2">
+          Jak to działa
+        </Link>
+      </section>
     </>
   );
 }

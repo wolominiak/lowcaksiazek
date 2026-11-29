@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SzukajkaNaglowka } from '@/components/SzukajkaNaglowka';
 import './globals.css';
 
 /*
@@ -23,13 +24,28 @@ export const metadata: Metadata = {
     'Sprawdź, gdzie jest najtaniej - papier, ebook i audiobook obok siebie.',
 };
 
-const MENU = [
-  { adres: '/autorzy', podpis: 'Autorzy' },
-  { adres: '/promocje', podpis: 'Promocje dnia' },
+/*
+ * Menu w dwoch rzedach, bo to dwie rozne decyzje.
+ *
+ * Pierwszy rzad: CZEGO szukam - format. To najczestszy pierwszy wybor
+ * czytelnika ("chce audiobooka"), a u nas kazdy format ma inna cene
+ * tej samej ksiazki, wiec to tez najwazniejszy podzial w danych.
+ *
+ * Drugi rzad: dzialy serwisu. Oddzielone, zeby wybor formatu nie
+ * ginal miedzy nimi.
+ */
+const FORMATY = [
+  { adres: '/format/ebooki',     podpis: 'Ebooki' },
+  { adres: '/format/audiobooki', podpis: 'Audiobooki' },
+  { adres: '/format/papier',     podpis: 'Papier' },
+];
+
+const DZIALY = [
+  { adres: '/promocje',    podpis: 'Promocje' },
+  { adres: '/nowosci',     podpis: 'Nowości' },
   { adres: '/bestsellery', podpis: 'Najpopularniejsze' },
-  { adres: '/nowosci', podpis: 'Nowości' },
-  { adres: '/zapowiedzi', podpis: 'Zapowiedzi' },
-  { adres: '/jak-to-dziala', podpis: 'Jak to działa' },
+  { adres: '/zapowiedzi',  podpis: 'Zapowiedzi' },
+  { adres: '/autorzy',     podpis: 'Autorzy' },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -38,16 +54,32 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body className="min-h-screen flex flex-col">
         <header className="border-b" style={{ borderColor: 'var(--linia)' }}>
           <div className="mx-auto max-w-[72rem] px-5">
-            <div className="flex items-baseline gap-8 py-5">
-              <Link href="/" className="display text-[1.35rem] font-bold shrink-0">
+            {/* Rzad 1: nazwa i wyszukiwarka - wyszukiwarka jest tu
+                najwazniejsza, wiec dostaje najwiecej miejsca. */}
+            <div className="flex items-center gap-6 py-4">
+              <Link href="/" className="display shrink-0 text-[1.35rem] font-bold">
                 Łowca Książek
               </Link>
-              <nav className="hidden md:flex flex-wrap gap-x-6 gap-y-2 text-[0.9375rem]">
-                {MENU.map((p) => (
+              <div className="hidden min-w-0 flex-1 sm:block">
+                <SzukajkaNaglowka />
+              </div>
+            </div>
+
+            {/* Rzad 2: format po lewej, dzialy po prawej. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-3">
+              <nav aria-label="Formaty" className="flex gap-6 text-[0.9375rem] font-medium">
+                {FORMATY.map((p) => (
+                  <Link key={p.adres} href={p.adres} className="hover:underline underline-offset-4">
+                    {p.podpis}
+                  </Link>
+                ))}
+              </nav>
+              <nav aria-label="Działy" className="flex flex-wrap gap-x-6 gap-y-2 text-[0.9375rem]">
+                {DZIALY.map((p) => (
                   <Link
                     key={p.adres}
                     href={p.adres}
-                    className="hover:text-[var(--tekst)] transition-colors"
+                    className="hover:underline underline-offset-4"
                     style={{ color: 'var(--tekst-2)' }}
                   >
                     {p.podpis}
@@ -55,18 +87,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 ))}
               </nav>
             </div>
-            <nav className="md:hidden flex gap-5 overflow-x-auto pb-4 text-[0.9375rem]">
-              {MENU.map((p) => (
-                <Link
-                  key={p.adres}
-                  href={p.adres}
-                  className="whitespace-nowrap"
-                  style={{ color: 'var(--tekst-2)' }}
-                >
-                  {p.podpis}
-                </Link>
-              ))}
-            </nav>
+
+            {/* Na telefonie wyszukiwarka idzie pod menu, zeby nie
+                spychac nawigacji pod krawedz ekranu. */}
+            <div className="pb-4 sm:hidden empty:hidden">
+              <SzukajkaNaglowka />
+            </div>
           </div>
         </header>
 

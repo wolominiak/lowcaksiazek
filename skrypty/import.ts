@@ -231,6 +231,27 @@ async function main() {
 
   /* ---------- przeliczenie pozycji, tez partiami ---------- */
   console.log('\n--- PRZELICZANIE POZYCJI I HISTORIA CEN ---');
+
+  /*
+   * NAJPIERW NAPRAWA PO POPRZEDNIM PRZEBIEGU.
+   *
+   * Kolejka przeliczen przepadala przy restarcie bazy, bo tabela byla
+   * UNLOGGED. Skutek po jednym takim restarcie: 40 315 ksiazek mialo
+   * prawdziwe oferty i licznik zero, czyli nie pokazywaly sie nigdzie,
+   * a skrypt konczyl sie samym "Database connection error".
+   *
+   * Tabela jest juz trwala, ale to i tak zostaje: kolejka odtwarzana
+   * z faktycznego stanu ofert naprawia KAZDY przerwany przebieg, nie
+   * tylko ten jeden przypadek. Kosztuje jedno przejscie po katalogu.
+   */
+  const { data: doNaprawy, error: bladNaprawy } = await baza!.rpc('napraw_liczniki');
+  if (bladNaprawy) {
+    console.error('BLAD NAPRAWY KOLEJKI:', bladNaprawy.message);
+    process.exit(1);
+  }
+  if ((doNaprawy ?? 0) > 0) {
+    console.log(`  kolejka uzupelniona o ${doNaprawy} pozycji z przerwanych przebiegow`);
+  }
   let razemPrzeliczone = 0;
   obieg = 0;
 
