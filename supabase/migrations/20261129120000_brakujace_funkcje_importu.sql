@@ -248,7 +248,8 @@ begin
            formaty      = coalesce(z.formaty, '{}'),
            cena_min     = coalesce(z.cena_uczciwa, z.cena_jakakolwiek),
            ceny_min     = coalesce(z.ceny_min, '{}'::jsonb),
-           indeksowalna = coalesce(z.ofert, 0) > 0,
+           -- Znacznik "towar" ma pierwszenstwo nad liczba ofert.
+           indeksowalna = coalesce(z.ofert, 0) > 0 and not k.towar,
            zaktualizowano  = now(),
            ceny_sprawdzone = now()
       from zliczone z
@@ -260,7 +261,8 @@ begin
            o.ksiazka_id, o.format, current_date, o.cena, o.sklep_id
       from public.oferty o
       join do_przeliczenia d on d.ksiazka_id = o.ksiazka_id
-     where o.dostepna and not o.plan
+      join public.ksiazki k on k.id = o.ksiazka_id
+     where o.dostepna and not o.plan and not k.towar
      order by o.ksiazka_id, o.format, o.cena
     on conflict (ksiazka_id, format, dzien)
     do update set cena_min = least(public.ceny_dzien.cena_min, excluded.cena_min),
