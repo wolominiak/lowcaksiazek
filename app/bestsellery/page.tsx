@@ -9,7 +9,7 @@ export const revalidate = 3600;
 const DNI = 30;
 
 /**
- * Ranking liczony WLASNYMI przejsciami do sklepu.
+ * Ranking z dwoch sygnalow sprzedazy, nie z liczby wydan.
  *
  * Poprzednia wersja sortowala po liczbie ofert i nazywala to
  * bestsellerami. Wynik byl falszywy z zasady, a nie przez brak danych:
@@ -18,6 +18,17 @@ const DNI = 30;
  * Kochanowskiego za cztery zlote. Wgranie kolejnych feedow by tego
  * nie naprawilo - wrecz przeciwnie, dolozyloby kolejnych wydan
  * Pana Tadeusza.
+ *
+ * Teraz liczą sie dwie rzeczy: oznaczenie bestsellera z feedu
+ * ksiegarni (sklep wie, co mu schodzi) i wlasne przejscia czytelnikow
+ * do sklepu. Przejscia sa mocniejszym sygnalem, ale dopiero od progu
+ * 20 w okresie - ponizej nie znacza nic. Bez progu zakladka pokazala
+ * nasze wlasne klikniecia z debugowania linkow: siedem przejsc stalo
+ * nad tytulem oznaczonym przez ksiegarnie i dostepnym w 42 sklepach.
+ *
+ * Dlatego tekst na stronie mowi o obu zrodlach. Obiecanie czytelnikowi
+ * "rankingu z prawdziwego ruchu" w chwili, gdy ruchu jeszcze nie ma,
+ * jest nieprawda, ktora sam wychwyci.
  *
  * Przejscie przez /go/ to czynnosc czlowieka, ktory chce kupic.
  * Robotow nie ma - odsiewa je trasa przekierowania.
@@ -55,9 +66,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Najpopularniejsze książki',
     description:
-      `Tytuły, do których czytelnicy najczęściej przechodzą do księgarni. ` +
-      `Ranking z ostatnich ${DNI} dni, liczony prawdziwym ruchem, ` +
-      `nie liczbą wydań.`,
+      `Tytuły, które księgarnie oznaczają u siebie jako bestsellery, ` +
+      `i te, do których najczęściej przechodzą nasi czytelnicy. ` +
+      `Ranking z ostatnich ${DNI} dni, nie liczba wydań.`,
     alternates: { canonical: '/bestsellery' },
   };
 }
@@ -105,9 +116,10 @@ export default async function Bestsellery() {
       ) : (
         <>
           <p className="mt-2 max-w-[62ch]" style={{ color: 'var(--tekst-2)' }}>
-            Tytuły, do których czytelnicy najczęściej przechodzili do
-            księgarni w ciągu ostatnich {DNI} dni. Liczę prawdziwe przejścia,
-            nie liczbę wydań.
+            Tytuły, które księgarnie oznaczają u siebie jako bestsellery,
+            i te, do których nasi czytelnicy najczęściej przechodzili do
+            sklepu w ciągu ostatnich {DNI} dni. Liczę oznaczenia sprzedażowe
+            i prawdziwe przejścia, nie liczbę wydań.
           </p>
           <div className="mt-6">
             {ksiazki.map((k) => (
