@@ -1,6 +1,6 @@
 import { baza, brakiKonfiguracji, konfiguracjaOk } from '@/lib/supabase';
-import { BUYBOX_ID, zapytajBuybox } from '@/lib/buybox';
-import { SWIEZOSC_GODZIN, dociagnijOferty, DOCIAGANIE_WLACZONE } from '@/lib/dociaganie';
+import { BUYBOX_ID, BUYBOX_SPACE, zapytajBuyboxPelne } from '@/lib/buybox';
+import { SWIEZOSC_GODZIN, dociagnijOferty, DOCIAGANIE_WLACZONE, zapiszNumerySklepow } from '@/lib/dociaganie';
 
 /**
  * Strona diagnostyczna: lowcaksiazek.pl/stan
@@ -72,6 +72,7 @@ export async function GET(zadanie: Request) {
    */
   dodaj('--- DOCIAGANIE OFERT Z BUY.BOX ---');
   dodaj('Identyfikator wydawcy     : ' + (BUYBOX_ID || 'BRAK'));
+  dodaj('Przestrzen partnerska     : ' + BUYBOX_SPACE);
   dodaj('Dociaganie przy wejsciach : ' +
         (DOCIAGANIE_WLACZONE ? 'WLACZONE' : 'wylaczone (DOCIAGANIE=1 wlacza)'));
   dodaj('Odswiezanie co            : ' + SWIEZOSC_GODZIN + ' h');
@@ -88,12 +89,17 @@ export async function GET(zadanie: Request) {
   // Zapytanie na zywo tylko na zadanie: /stan?buybox=1
   if (new URL(zadanie.url).searchParams.get('buybox') === '1') {
     const start = Date.now();
-    const proba = await zapytajBuybox({ number: '9788367674867' }, 12000);
-    dodaj('Zapytanie probne (ISBN)   : ' + proba.length + ' ofert w ' +
+    const proba = await zapytajBuyboxPelne({ number: '9788367674867' }, 12000);
+    dodaj('Zapytanie probne (ISBN)   : ' + proba.oferty.length + ' ofert w ' +
           (Date.now() - start) + ' ms');
-    if (proba.length > 0) {
-      const sklepy = [...new Set(proba.map((o) => o.sklep))];
-      dodaj('Ksiegarnie w odpowiedzi   : ' + sklepy.join(', '));
+    dodaj('  API znalazlo tytul      : ' + (proba.tytul || '(brak w odpowiedzi)'));
+    dodaj('  API podalo autora       : ' + (proba.autor || '(brak w odpowiedzi)'));
+    dodaj('  (pytalismy o ISBN ksiazki "Chlopki" Joanny Kuciel-Frydryszak)');
+    if (proba.oferty.length > 0) {
+      const zNumerem = proba.oferty.filter((o) => o.shopId).length;
+      dodaj('  ofert z numerem sklepu  : ' + zNumerem + ' z ' + proba.oferty.length);
+      dodaj('  ksiegarnie              : ' +
+            [...new Set(proba.oferty.map((o) => o.sklep))].join(', '));
     } else {
       dodaj('>>> API nic nie zwrocilo. Sprawdz identyfikator wydawcy powyzej.');
     }
@@ -109,6 +115,35 @@ export async function GET(zadanie: Request) {
    * sie nie uruchomic ani razu. Tutaj uruchamiamy je wprost i widzimy
    * wynik, zamiast zgadywac, dlaczego ofert nie przybywa.
    */
+  /*
+   * Nauka numerow sklepow: /stan?sklepy=1
+   *
+   * Numer sklepu sklada sie na link budowany WPROST z adresu produktu -
+   * jedyny, ktory nie moze poprowadzic do cudzej ksiazki. Numery
+   * przychodza przy okazji kazdej odpowiedzi API, wiec wystarczy
+   * zapytac o kilka roznych tytulow, zeby poznac komplet ksiegarn.
+   */
+  if (new URL(zadanie.url).searchParams.get('sklepy') === '1') {
+    const tytuly: Record<string, string>[] = [
+      { number: '9788367674867' },
+      { name: 'Potop', info: 'Henryk Sienkiewicz' },
+      { name: 'Wiedźmin', info: 'Andrzej Sapkowski' },
+      { name: 'Lalka', info: 'Bolesław Prus' },
+    ];
+    const zebrane: { sklep: string; shopId: number | null }[] = [];
+    for (const t of tytuly) {
+      const o = await zapytajBuyboxPelne(t, 12000);
+      zebrane.push(...o.oferty.map((x) => ({ sklep: x.sklep, shopId: x.shopId })));
+    }
+    const zapisanych = await zapiszNumerySklepow(zebrane);
+    const unikalne = new Map(zebrane.filter((z) => z.shopId).map((z) => [z.sklep, z.shopId]));
+    dodaj('Nauka numerow sklepow     : poznano ' + unikalne.size + ' ksiegarn, zapis ' + zapisanych);
+    for (const [nazwa, id] of [...unikalne].sort()) {
+      dodaj('  ' + nazwa.padEnd(24) + ' -> ' + id);
+    }
+    dodaj();
+  }
+
   const doPobrania = new URL(zadanie.url).searchParams.get('dociagnij');
   if (doPobrania) {
     const { data: ksiazka } = await baza

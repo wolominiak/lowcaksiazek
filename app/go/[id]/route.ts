@@ -1,5 +1,5 @@
 import { baza } from '@/lib/supabase';
-import { linkPartnerski, celDozwolony } from '@/lib/buybox';
+import { linkPartnerski, celDozwolony, linkZAdresu } from '@/lib/buybox';
 
 /**
  * PRZEJSCIE DO SKLEPU: /go/{id oferty}
@@ -56,7 +56,7 @@ export async function GET(
 
   const { data, error } = await baza
     .from('oferty')
-    .select('id, url, format, ksiazki(tytul, autor_tekst, bb_oid), sklepy(nazwa)')
+    .select('id, url, format, ksiazki(tytul, autor_tekst, bb_oid), sklepy(nazwa, bb_shop_id)')
     .eq('id', nrOferty)
     .maybeSingle();
 
@@ -68,10 +68,28 @@ export async function GET(
     url: string;
     format: string;
     ksiazki: { tytul: string; autor_tekst: string | null; bb_oid: string | null } | null;
-    sklepy: { nazwa: string } | null;
+    sklepy: { nazwa: string; bb_shop_id: number | null } | null;
   };
 
-  const link = await linkPartnerski(
+  /*
+   * DROGA PEWNA: adres produktu z feedu owiniety w przekierowanie
+   * BUY.BOX. Zaden tekst nie jest tu dopasowywany, wiec link nie ma
+   * jak trafic w cudza ksiazke.
+   *
+   * Dopasowanie po tytule, uzywane dotad, dalo realny blad: oferta
+   * Gandalfa przy "To co sie w duszy chowa" prowadzila do innego
+   * tytulu, mimo ze cena z feedu byla poprawna. Przy "Dzienniku
+   * z wiezienia" Palikota API zwrocilo komplet ofert "Przemiany"
+   * Kafki - nawet na zapytanie po numerze ISBN.
+   */
+  const zAdresu =
+    o.sklepy?.bb_shop_id && o.url
+      ? linkZAdresu(o.url, o.sklepy.bb_shop_id)
+      : null;
+
+  // Dopasowanie po tytule tylko wtedy, gdy drogi pewnej nie ma -
+  // czyli gdy nie znamy jeszcze numeru sklepu albo brakuje adresu.
+  const link = zAdresu ?? await linkPartnerski(
     o.ksiazki?.tytul ?? '',
     o.ksiazki?.autor_tekst ?? '',
     o.sklepy?.nazwa ?? '',

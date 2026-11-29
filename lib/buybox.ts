@@ -30,6 +30,8 @@ export const BUYBOX_ID = process.env.BUYBOX_ID || '21555';
 
 export type OfertaBB = {
   sklep: string;
+  /** Identyfikator sklepu w BUY.BOX - potrzebny do zbudowania linku z adresu. */
+  shopId: number | null;
   cena: number;
   /** Link partnerski - to on zarabia. */
   url: string;
@@ -59,6 +61,91 @@ function formatZOdpowiedzi(row: Record<string, unknown>): string {
   if (tekst.includes('ebook') || tekst.includes('epub')) return 'ebook';
   if (tekst.includes('uzywan') || tekst.includes('allegro')) return 'uzywana';
   return 'papier';
+}
+
+export type OdpowiedzBB = {
+  oferty: OfertaBB[];
+  /** Tytul produktu, ktory API faktycznie znalazlo. */
+  tytul: string;
+  /** Autor produktu. */
+  autor: string;
+  okladka: string;
+};
+
+/**
+ * Pelna odpowiedz, razem z koperta.
+ *
+ * Pola "name" i "info" na poziomie odpowiedzi opisuja ZNALEZIONY
+ * PRODUKT - i to jedyny sposob, zeby sprawdzic, co wlasciwie wrocilo.
+ * Bez tego sprawdzenia do "Dziennika z wiezienia" Palikota dopisalo
+ * sie 41 ofert "Przemiany" Kafki, przy zapytaniu po numerze ISBN.
+ */
+export async function zapytajBuyboxPelne(
+  parametry: Record<string, string>,
+  limitMs = 8000
+): Promise<OdpowiedzBB> {
+  const puste: OdpowiedzBB = { oferty: [], tytul: '', autor: '', okladka: '' };
+  const pytanie = new URLSearchParams(parametry);
+  const adres = `https://buybox.click/${encodeURIComponent(BUYBOX_ID)}/buybox.json?${pytanie}`;
+
+  let odp: Response;
+  try {
+    odp = await fetch(adres, {
+      signal: AbortSignal.timeout(limitMs),
+      headers: { 'User-Agent': 'LowcaKsiazek/2.0 (+https://lowcaksiazek.pl)' },
+      cache: 'no-store',
+    });
+  } catch {
+    return puste;
+  }
+  if (!odp.ok) return puste;
+
+  let dane: unknown;
+  try {
+    dane = await odp.json();
+  } catch {
+    return puste;
+  }
+
+  const k = dane as {
+    status?: boolean;
+    data?: Record<string, unknown>;
+    name?: unknown;
+    info?: unknown;
+    image?: unknown;
+  };
+  if (k?.status === false || !k?.data) return puste;
+
+  return {
+    oferty: zOdpowiedzi(k.data),
+    tytul: String(k.name ?? '').trim(),
+    autor: String(k.info ?? '').trim(),
+    okladka: String(k.image ?? '').trim(),
+  };
+}
+
+function zOdpowiedzi(data: Record<string, unknown>): OfertaBB[] {
+  const oferty: OfertaBB[] = [];
+  for (const [link, surowy] of Object.entries(data)) {
+    if (!link.startsWith('http') || typeof surowy !== 'object' || surowy === null) continue;
+    const row = surowy as Record<string, unknown>;
+    const cena = liczba(row.price);
+    const sklep = String(row.name ?? '').trim();
+    if (cena === null || cena <= 0 || sklep === '') continue;
+    const przedrostek = String(row.pricePrefix ?? '').trim();
+    oferty.push({
+      sklep,
+      shopId: typeof row.shopId === 'number' ? row.shopId : Number(row.shopId) || null,
+      cena: Math.round(cena * 100) / 100,
+      url: link,
+      id: String(row.id ?? ''),
+      format: formatZOdpowiedzi(row),
+      logo: String(row.logo ?? row.icon ?? ''),
+      przedrostek,
+      abonament: przedrostek !== '',
+    });
+  }
+  return oferty;
 }
 
 export async function zapytajBuybox(
@@ -105,6 +192,7 @@ export async function zapytajBuybox(
 
     oferty.push({
       sklep,
+      shopId: typeof row.shopId === 'number' ? row.shopId : Number(row.shopId) || null,
       cena: Math.round(cena * 100) / 100,
       url: link,
       id: String(row.id ?? ''),
@@ -135,6 +223,40 @@ export function kluczSklepu(nazwa: string): string {
     .replace(/ł/g, 'l')
     .replace(/\.(pl|com\.pl|com|eu|net)$/u, '')
     .replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Przestrzen partnerska. Widoczna w gotowych linkach jako abpid=10172.
+ */
+export const BUYBOX_SPACE = process.env.BUYBOX_SPACE || '10172';
+
+/**
+ * LINK PARTNERSKI ZBUDOWANY WPROST Z ADRESU PRODUKTU.
+ *
+ * To jest sposob wlasciwy i jedyny pewny: bierzemy adres, ktory
+ * ksiegarnia podala w swoim feedzie, i owijamy go w przekierowanie
+ * BUY.BOX. Nie ma tu zadnego dopasowywania po tytule, wiec nie ma
+ * jak trafic w cudza ksiazke.
+ *
+ * Dopasowanie tekstowe kosztowalo nas realny blad: oferta Gandalfa
+ * przy "To co sie w duszy chowa" prowadzila do zupelnie innego tytulu,
+ * mimo ze cena pochodzila z feedu i byla poprawna.
+ */
+export function linkZAdresu(adresProduktu: string, shopId: number | string): string | null {
+  if (!adresProduktu || !/^https?:\/\//i.test(adresProduktu)) return null;
+  const sklep = String(shopId).replace(/[^0-9]/g, '');
+  if (!sklep) return null;
+
+  // Feedy dopisuja wlasne oznaczenia zrodla - usuwamy je, zeby nie
+  // nadpisaly oznaczenia partnerskiego.
+  const czysty = adresProduktu.replace(/[?&]from=google/gi, '');
+
+  return (
+    'https://go.buybox.click/linkclick_' +
+    encodeURIComponent(BUYBOX_SPACE) +
+    '_' + encodeURIComponent(sklep) +
+    '?&url=' + encodeURIComponent(czysty)
+  );
 }
 
 /**
