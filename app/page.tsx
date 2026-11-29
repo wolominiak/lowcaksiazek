@@ -78,12 +78,30 @@ export default async function Strona() {
             <span className="mt-1 block text-sm" style={{ color: 'var(--tekst-2)' }}>
               {f.opis}
             </span>
-            <span className="kwota mt-4 block text-2xl font-semibold">
-              {liczba(ile[f.klucz] ?? 0)}
-            </span>
-            <span className="block text-sm" style={{ color: 'var(--tekst-2)' }}>
-              tytułów z cenami
-            </span>
+            {/*
+              * Gdy liczby nie znamy, NIE pokazujemy zera.
+              *
+              * Bylo `ile[f.klucz] ?? 0`, wiec kazde nieudane zapytanie
+              * rysowalo na stronie glownej "0 tytulow z cenami" -
+              * i ISR zapamietywal to na godzine. Zero na porownywarce
+              * mowi odwiedzajacemu, ze katalog jest pusty, czyli jest
+              * gorsze od braku liczby. Kafelek dziala jako wejscie do
+              * formatu tak samo bez niej.
+              */}
+            {typeof ile[f.klucz] === 'number' && ile[f.klucz] > 0 ? (
+              <>
+                <span className="kwota mt-4 block text-2xl font-semibold">
+                  {liczba(ile[f.klucz])}
+                </span>
+                <span className="block text-sm" style={{ color: 'var(--tekst-2)' }}>
+                  tytułów z cenami
+                </span>
+              </>
+            ) : (
+              <span className="mt-4 block text-sm" style={{ color: 'var(--tekst-2)' }}>
+                Zobacz oferty
+              </span>
+            )}
           </Link>
         ))}
       </nav>

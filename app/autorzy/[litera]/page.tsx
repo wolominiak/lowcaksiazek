@@ -56,9 +56,16 @@ export default async function NaLitere({
         </Link>
       </p>
       <h1 className="tytul text-3xl font-bold mt-1">Autorzy na literę {L}</h1>
-      <p className="mt-1 text-sm" style={{ color: 'var(--tekst-slaby)' }}>
-        {count ?? 0} {(count ?? 0) === 1 ? 'autor' : 'autorów'}
-      </p>
+      {/*
+        * Bez liczby, gdy jej nie znamy - zamiast "0 autorów" nad
+        * wypelniona lista. Ta sama zasada co na stronie glownej:
+        * zero jest nieprawda, brak liczby tylko brakiem.
+        */}
+      {typeof count === 'number' ? (
+        <p className="mt-1 text-sm" style={{ color: 'var(--tekst-slaby)' }}>
+          {count} {count === 1 ? 'autor' : 'autorów'}
+        </p>
+      ) : null}
 
       {autorzy.length === 0 ? (
         <p className="mt-8" style={{ color: 'var(--tekst-slaby)' }}>

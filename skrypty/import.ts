@@ -586,6 +586,21 @@ async function main() {
   console.log(`  ${'ofert oznaczonych jako abonament'.padEnd(34)} ${String(razemPlanow).padStart(8)}`);
   console.log(`  sklepy abonamentowe: ${abonamentowe.length > 0 ? abonamentowe.join(', ') : 'brak'}`);
 
+  /*
+   * Liczniki strony glownej. Licza sie raz, tutaj, zamiast przy kazdej
+   * odslonie: zapytanie szlo 3,8 s przy limicie 8 s i w trakcie importu
+   * przekraczalo go, a wtedy strona glowna rysowala "0 tytulow
+   * z cenami" i zapamietywala te zera na godzine.
+   */
+  const { data: liczby, error: bladLiczb } = await baza!.rpc('odswiez_liczby_formatow');
+  if (bladLiczb) {
+    // Nie konczymy przebiegu - katalog jest juz scalony, a liczniki
+    // odswiezy nastepny import albo nocne odswiezanie.
+    console.error('  liczniki strony glownej: BLAD', bladLiczb.message);
+  } else {
+    console.log(`  liczniki strony glownej: ${JSON.stringify(liczby)}`);
+  }
+
   console.log(`\nscalanie: ${sekundy(startScal)}, calosc: ${sekundy(start)}`);
 
   if (blokada) {

@@ -148,6 +148,14 @@ async function main() {
     }
   }
 
+  /*
+   * Nocne odswiezenie licznikow strony glownej. Import robi to sam na
+   * koncu, ale dociaganie z API tez zmienia liczbe pozycji z cenami -
+   * a tego importu nie widzi.
+   */
+  const { error: bladLiczb } = await baza.rpc('odswiez_liczby_formatow');
+  if (bladLiczb) console.error('Liczniki strony glownej: BLAD', bladLiczb.message);
+
   console.log('-'.repeat(70));
   console.log(`Porcji       : ${porcji}`);
   console.log(`Odpytanych   : ${zrobione}`);
