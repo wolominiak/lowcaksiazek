@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       minut:
-        description: 'Ile minut ma trwac przebieg'
+        description: 'Ile minut ma trwac przebieg (do 330)'
         required: false
         default: '50'
       na_sekunde:
@@ -29,7 +29,12 @@ on:
 jobs:
   odswiez:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    # Limit zadania idzie za podanym czasem plus zapas na instalacje
+    # i testy. Bez tego "--minut=300" i tak zostalo by ubite po 70
+    # minutach, w polowie listy - skrypt konczy sie sam po swoim
+    # budzecie, wiec limit zadania ma byc tylko siatka bezpieczenstwa.
+    # Przebieg uruchomiony harmonogramem nie ma inputs, stad domyslne 50.
+    timeout-minutes: ${{ fromJSON(inputs.minut || '50') + 20 }}
 
     steps:
       - uses: actions/checkout@v4
