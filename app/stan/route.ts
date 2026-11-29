@@ -1,4 +1,6 @@
 import { baza, brakiKonfiguracji, konfiguracjaOk } from '@/lib/supabase';
+import { BUYBOX_ID, zapytajBuybox } from '@/lib/buybox';
+import { SWIEZOSC_GODZIN } from '@/lib/dociaganie';
 
 /**
  * Strona diagnostyczna: lowcaksiazek.pl/stan
@@ -58,6 +60,44 @@ export async function GET(zadanie: Request) {
   dodaj('NEXT_PUBLIC_SUPABASE_URL  : ' + poczatek(process.env.NEXT_PUBLIC_SUPABASE_URL, 40));
   dodaj('NEXT_PUBLIC_SUPABASE_KLUCZ: ' + poczatek(process.env.NEXT_PUBLIC_SUPABASE_KLUCZ));
   dodaj('SUPABASE_KLUCZ_SERWEROWY  : ' + poczatek(process.env.SUPABASE_KLUCZ_SERWEROWY));
+  dodaj();
+
+  /*
+   * DOCIAGANIE OFERT Z API.
+   *
+   * Osobna sekcja, bo ta czesc potrafi zawiesc po cichu: dociaganie
+   * dziala PO wyslaniu odpowiedzi, wiec jego blad nie psuje strony
+   * i nikt go nie zauwaza. Brakujacy klucz serwerowy objawia sie
+   * tylko tym, ze liczba ofert nigdy nie rosnie.
+   */
+  dodaj('--- DOCIAGANIE OFERT Z BUY.BOX ---');
+  dodaj('Identyfikator wydawcy     : ' + (BUYBOX_ID || 'BRAK'));
+  dodaj('Odswiezanie co            : ' + SWIEZOSC_GODZIN + ' h');
+  const kluczSerwerowy = !!process.env.SUPABASE_KLUCZ_SERWEROWY;
+  dodaj('Klucz serwerowy do zapisu : ' + (kluczSerwerowy ? 'jest' : 'BRAK'));
+  if (!kluczSerwerowy) {
+    dodaj('>>> BEZ TEGO KLUCZA DOCIAGANIE NIE ZAPISZE NICZEGO.');
+    dodaj('>>> Oferty z API nie moga isc kluczem publicznym - blokuje je RLS.');
+    dodaj('>>> Vercel: Settings -> Environment Variables -> SUPABASE_KLUCZ_SERWEROWY');
+    dodaj('>>> (Supabase: Settings -> API -> service_role). NIGDY z przedrostkiem');
+    dodaj('>>> NEXT_PUBLIC_, bo wtedy trafi do przegladarki uzytkownika.');
+  }
+
+  // Zapytanie na zywo tylko na zadanie: /stan?buybox=1
+  if (new URL(zadanie.url).searchParams.get('buybox') === '1') {
+    const start = Date.now();
+    const proba = await zapytajBuybox({ number: '9788367674867' }, 12000);
+    dodaj('Zapytanie probne (ISBN)   : ' + proba.length + ' ofert w ' +
+          (Date.now() - start) + ' ms');
+    if (proba.length > 0) {
+      const sklepy = [...new Set(proba.map((o) => o.sklep))];
+      dodaj('Ksiegarnie w odpowiedzi   : ' + sklepy.join(', '));
+    } else {
+      dodaj('>>> API nic nie zwrocilo. Sprawdz identyfikator wydawcy powyzej.');
+    }
+  } else {
+    dodaj('Zapytanie probne          : dopisz ?buybox=1 do adresu');
+  }
   dodaj();
 
   if (!konfiguracjaOk) {
