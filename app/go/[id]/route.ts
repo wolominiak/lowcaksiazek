@@ -56,7 +56,7 @@ export async function GET(
 
   const { data, error } = await baza
     .from('oferty')
-    .select('id, url, format, ksiazki(tytul, autor_tekst, bb_oid), sklepy(nazwa, bb_shop_id)')
+    .select('id, url, format, zrodlo, ksiazki(tytul, autor_tekst, bb_oid), sklepy(nazwa, bb_shop_id)')
     .eq('id', nrOferty)
     .maybeSingle();
 
@@ -67,6 +67,7 @@ export async function GET(
   const o = data as unknown as {
     url: string;
     format: string;
+    zrodlo: string | null;
     ksiazki: { tytul: string; autor_tekst: string | null; bb_oid: string | null } | null;
     sklepy: { nazwa: string; bb_shop_id: number | null } | null;
   };
@@ -82,14 +83,21 @@ export async function GET(
    * z wiezienia" Palikota API zwrocilo komplet ofert "Przemiany"
    * Kafki - nawet na zapytanie po numerze ISBN.
    */
+  /*
+   * Oferta z API ma w polu url GOTOWY link partnerski - idzie wprost.
+   * Oferta z feedu ma adres produktu w sklepie i to ten adres owijamy.
+   * Pomylenie tych dwóch przypadkow dalo link w linku i blad 422.
+   */
+  const zApi = o.zrodlo === 'buybox' ? o.url : null;
+
   const zAdresu =
-    o.sklepy?.bb_shop_id && o.url
+    !zApi && o.sklepy?.bb_shop_id && o.url
       ? linkZAdresu(o.url, o.sklepy.bb_shop_id)
       : null;
 
   // Dopasowanie po tytule tylko wtedy, gdy drogi pewnej nie ma -
   // czyli gdy nie znamy jeszcze numeru sklepu albo brakuje adresu.
-  const link = zAdresu ?? await linkPartnerski(
+  const link = zApi ?? zAdresu ?? await linkPartnerski(
     o.ksiazki?.tytul ?? '',
     o.ksiazki?.autor_tekst ?? '',
     o.sklepy?.nazwa ?? '',

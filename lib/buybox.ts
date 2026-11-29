@@ -244,6 +244,21 @@ export const BUYBOX_SPACE = process.env.BUYBOX_SPACE || '10172';
  */
 export function linkZAdresu(adresProduktu: string, shopId: number | string): string | null {
   if (!adresProduktu || !/^https?:\/\//i.test(adresProduktu)) return null;
+
+  /*
+   * NIGDY nie owijamy linku, ktory juz jest linkiem partnerskim.
+   *
+   * Oferty z API maja w polu url gotowe przekierowanie
+   * go.buybox.click/bbclick_..., a oferty z feedu prawdziwy adres
+   * produktu w sklepie. Potraktowanie obu tak samo dalo adres
+   * linkclick_10172_32?&url=https://go.buybox.click/bbclick_... -
+   * czyli link w linku, na ktory BUY.BOX odpowiada bledem 422.
+   */
+  try {
+    if (/(^|\.)buybox\.click$/i.test(new URL(adresProduktu).hostname)) return null;
+  } catch {
+    return null;
+  }
   const sklep = String(shopId).replace(/[^0-9]/g, '');
   if (!sklep) return null;
 
