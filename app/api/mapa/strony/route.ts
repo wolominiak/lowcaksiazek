@@ -1,21 +1,28 @@
 import { baza } from '@/lib/supabase';
-import { naglowkiXml, wpis, xml as esc } from '@/lib/mapa';
+import { naglowkiXml, wpis } from '@/lib/mapa';
 
 export const revalidate = 86400;
 
 /** Strony stale, litery alfabetu i autorzy. */
 export async function GET() {
-  const [{ data: litery }, { data: autorzy }] = await Promise.all([
+  /*
+   * Autorow sklada baza, jednym wierszem.
+   *
+   * Pobieranie ich tutaj dawalo rowno 1000 pozycji z 9 502 - limit
+   * wierszy PostgREST obcina odpowiedz bez bledu. Litery zostaja po
+   * tej stronie, bo jest ich kilkadziesiat i zaden limit im nie grozi.
+   */
+  const [{ data: litery }, { data: autorzy, error: bladAutorow }] = await Promise.all([
     baza.rpc('autorzy_litery'),
-    baza
-      .from('autorzy')
-      .select('slug')
-      // Autor z jedna ksiazka to zwykle pojedyncze wydanie albo blad
-      // w danych zrodlowych. Takie strony tylko rozcienczaja serwis.
-      .gte('ksiazek', 2)
-      .order('ksiazek', { ascending: false })
-      .limit(20000),
+    baza.rpc('mapa_autorzy_xml', { p_min_ksiazek: 2 }),
   ]);
+
+  if (bladAutorow) {
+    return new Response(`<!-- ${bladAutorow.message} -->`, {
+      status: 503,
+      headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+    });
+  }
 
   let x = '<?xml version="1.0" encoding="UTF-8"?>\n';
   x += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
@@ -32,9 +39,8 @@ export async function GET() {
     x += wpis(`/autorzy/${encodeURIComponent(l.litera.toLowerCase())}`, 'weekly', '0.6');
   }
 
-  for (const a of (autorzy ?? []) as { slug: string }[]) {
-    x += wpis(`/autor/${esc(a.slug)}`, 'weekly', '0.6');
-  }
+  const wiersze = (autorzy as string | null) ?? '';
+  if (wiersze) x += wiersze + '\n';
 
   x += '</urlset>\n';
   return new Response(x, { headers: naglowkiXml() });

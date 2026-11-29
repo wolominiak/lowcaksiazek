@@ -7,8 +7,25 @@ type Czesc = { czesc: number; ile: number; zmieniono: string | null };
 
 /** Plik nadrzedny: wskazuje pozostale czesci mapy. */
 export async function GET() {
-  const { data } = await baza.rpc('mapa_czesci', { p_na_plik: NA_PLIK });
+  const { data, error } = await baza.rpc('mapa_czesci', { p_na_plik: NA_PLIK });
   const czesci = (data ?? []) as Czesc[];
+
+  /*
+   * Pusta lista czesci to zawsze awaria, nigdy prawda - katalog ma
+   * 200 tysiecy pozycji. Plik nadrzedny z jedna czescia powiedzialby
+   * Google, ze reszta serwisu zniknela, i wypisalby ja z indeksu.
+   *
+   * Tak wlasnie prawie sie stalo: mapa_czesci dostala uprawnienie dla
+   * authenticated i service_role, a strona laczy sie kluczem
+   * publicznym, czyli jako anon. Zapytanie wracalo puste bez bledu
+   * widocznego w aplikacji.
+   */
+  if (error || czesci.length === 0) {
+    return new Response(`<!-- ${error?.message ?? 'brak czesci mapy'} -->`, {
+      status: 503,
+      headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+    });
+  }
 
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
   xml += '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';

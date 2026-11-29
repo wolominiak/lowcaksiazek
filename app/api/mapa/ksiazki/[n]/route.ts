@@ -1,32 +1,51 @@
 import { baza } from '@/lib/supabase';
-import { NA_PLIK, naglowkiXml, wpis, xml as esc } from '@/lib/mapa';
+import { NA_PLIK, naglowkiXml } from '@/lib/mapa';
 
 export const revalidate = 86400;
 
+/*
+ * XML sklada baza i zwraca go jako JEDEN wiersz.
+ *
+ * Wczesniej ta trasa pobierala 20 000 wierszy i budowala XML tutaj.
+ * PostgREST ma ustawiony limit 1000 wierszy na odpowiedz, a obciecie
+ * nie jest dla niego bledem - wiec kazda czesc mapy podawala rowno
+ * 1000 adresow i nic tego nie zglaszalo. Razem 12 038 adresow przy
+ * 201 103 pozycjach: Google widzial 6% serwisu.
+ *
+ * Jeden wiersz znosi ten limit raz na zawsze, takze dla przyszlych
+ * czesci, i przesyla mniej danych niz 20 000 obiektow JSON.
+ */
 export async function GET(
   _zadanie: Request,
   kontekst: { params: Promise<{ n: string }> }
 ) {
   const { n } = await kontekst.params;
   const czesc = Math.max(1, Number(n) || 1);
-  const od = (czesc - 1) * NA_PLIK;
 
-  const { data } = await baza
-    .from('ksiazki')
-    .select('slug, zaktualizowano')
-    .eq('indeksowalna', true)
-    .order('id')
-    .range(od, od + NA_PLIK - 1);
+  const { data, error } = await baza.rpc('mapa_ksiazki_xml', {
+    p_czesc: czesc,
+    p_na_plik: NA_PLIK,
+  });
 
-  const ksiazki = (data ?? []) as { slug: string; zaktualizowano: string }[];
-
-  let x = '<?xml version="1.0" encoding="UTF-8"?>\n';
-  x += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-  for (const k of ksiazki) {
-    x += `  <url><loc>https://lowcaksiazek.pl/ksiazka/${esc(k.slug)}</loc>` +
-         `<changefreq>weekly</changefreq></url>\n`;
+  /*
+   * Przy bledzie nie podajemy pustej mapy. Pusty, poprawny plik mowi
+   * Google "tych stron nie ma", a to przy zyjacej domenie wypisuje
+   * adresy z indeksu. Blad HTTP mowi "wroc pozniej".
+   */
+  if (error) {
+    return new Response(`<!-- ${error.message} -->`, {
+      status: 503,
+      headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+    });
   }
-  x += '</urlset>\n';
+
+  const wiersze = (data as string | null) ?? '';
+
+  const x =
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    (wiersze ? wiersze + '\n' : '') +
+    '</urlset>\n';
 
   return new Response(x, { headers: naglowkiXml() });
 }

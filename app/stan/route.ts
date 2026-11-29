@@ -245,6 +245,10 @@ export async function GET(zadanie: Request) {
       );
       const sumaBazy = [...oczekiwane.values()].reduce((a, b) => a + b, 0);
       dodaj(`Baza: ${oczekiwane.size} czesci, ${sumaBazy} pozycji indeksowalnych`);
+      if (oczekiwane.size === 0) {
+        dodaj('UWAGA: baza nie zwrocila zadnej czesci. Sprawdz uprawnienie');
+        dodaj('       execute na mapa_czesci dla roli anon.');
+      }
       dodaj();
 
       const odp = await fetch(`${BAZOWY}/sitemap.xml`, { cache: 'no-store' });
