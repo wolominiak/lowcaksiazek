@@ -28,7 +28,11 @@ type Wiersz = {
 export default async function Promocje() {
   // Widok materializowany jest prywatny - czytamy go przez funkcje,
   // ktora ma twardy limit i nie pozwala klientowi na dowolne zapytania.
-  const { data } = await baza.rpc('promocje_dnia', { ile: 60 });
+  const { data, error } = await baza.rpc('promocje_dnia', { ile: 60 });
+
+  if (error) {
+    console.error('Promocje dnia:', error.message);
+  }
 
   const lista = (data ?? []) as unknown as Wiersz[];
 

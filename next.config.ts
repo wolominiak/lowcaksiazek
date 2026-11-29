@@ -9,9 +9,6 @@ const config: NextConfig = {
       { source: '/polityka-prywatnosci.html', destination: '/polityka-prywatnosci', permanent: true },
     ];
   },
-  images: {
-    remotePatterns: [{ protocol: 'https', hostname: '**' }],
-  },
 };
 
 export default config;

@@ -44,7 +44,7 @@ type KsiazkaPelna = {
  * Docelowo: supabase gen types typescript.
  */
 async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
-  const { data } = await baza
+  const { data, error } = await baza
     .from('ksiazki')
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
@@ -53,6 +53,10 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     )
     .eq('slug', slug)
     .maybeSingle();
+
+  if (error) {
+    console.error('Strona ksiazki', slug, '-', error.message);
+  }
 
   return (data as unknown as KsiazkaPelna) ?? null;
 }

@@ -7,12 +7,18 @@ import { baza, type Ksiazka } from '@/lib/supabase';
 export const revalidate = 3600;
 
 export default async function Strona() {
-  const { data } = await baza
+  // Blad bazy nie moze wywracac strony glownej - wyszukiwarka ma
+  // dzialac nawet wtedy, gdy lista nowosci sie nie zaladuje.
+  const { data, error } = await baza
     .from('ksiazki')
     .select('id, slug, tytul, podtytul, autor_tekst, okladka_url, cena_min, ofert, formaty')
     .eq('indeksowalna', true)
     .order('utworzono', { ascending: false })
     .limit(8);
+
+  if (error) {
+    console.error('Strona glowna, lista nowosci:', error.message);
+  }
 
   const nowosci = (data ?? []) as Ksiazka[];
 
