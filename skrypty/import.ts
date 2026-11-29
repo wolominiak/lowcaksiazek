@@ -36,6 +36,88 @@ function sekundy(od: number): string {
   return ((Date.now() - od) / 1000).toFixed(1) + ' s';
 }
 
+/* ---------- porcje odporne na limit czasu ---------- */
+
+/** Dolna granica porcji. Nizej nie ma sensu - narzut przewaza prace. */
+const PORCJA_MIN = 250;
+
+/** Po tylu porcjach bez przekroczenia limitu probujemy znowu wiekszej. */
+const POD_RZAD_BY_ROSNAC = 4;
+
+type WynikPorcji = { zrobione: number; pozostalo: number };
+
+function toLimitCzasu(komunikat: string): boolean {
+  return /statement timeout|canceling statement/i.test(komunikat);
+}
+
+/**
+ * PETLA PORCJI, KTORA SAMA DOBIERA WIELKOSC.
+ *
+ * PostgREST przerywa instrukcje po 8 sekundach i nie da sie tego
+ * podniesc z klienta. Porcja, ktora na spokojnej bazie idzie 3 sekundy,
+ * w trakcie importu przekracza limit: swiezo zapisane setki tysiecy
+ * wierszy, chodzacy autovacuum, zimny cache. Tak padlo przeliczanie
+ * po imporcie TaniejKsiazki - 5000 pozycji mierzone potem na spokojnej
+ * bazie zajmowalo 3,2 s, czyli caly zapas byl w marginesie bledu.
+ *
+ * Zgadywanie jednej bezpiecznej wielkosci nie dziala, bo obciazenie
+ * bazy jest zmienne. Dlatego porcja zjezdza o pol po kazdym
+ * przekroczeniu i wraca w gore, gdy znowu jest luzno.
+ *
+ * Ponowienie jest bezpieczne: kazde wywolanie to jedna funkcja, czyli
+ * jedna transakcja, wiec przekroczenie limitu cofa ja calkowicie.
+ * Nic nie zostaje przerobione po polowie.
+ */
+async function wPorcjach(
+  etykieta: string,
+  porcjaStart: number,
+  odKiedy: number,
+  wywolaj: (limit: number) => Promise<{ wynik: WynikPorcji | null; blad: string | null }>,
+): Promise<number> {
+  let porcja = porcjaStart;
+  let razem = 0;
+  let obieg = 0;
+  let podRzad = 0;
+
+  for (;;) {
+    const { wynik, blad } = await wywolaj(porcja);
+
+    if (blad) {
+      if (toLimitCzasu(blad) && porcja > PORCJA_MIN) {
+        porcja = Math.max(PORCJA_MIN, Math.floor(porcja / 2));
+        podRzad = 0;
+        console.log(`  limit czasu bazy - porcja zmniejszona do ${porcja}, ponawiam`);
+        continue;
+      }
+      console.error(`BLAD ${etykieta}:`, blad);
+      process.exit(1);
+    }
+
+    if (!wynik) break;
+
+    razem += wynik.zrobione;
+    obieg++;
+
+    if (wynik.zrobione > 0) {
+      console.log(
+        `  porcja ${String(obieg).padStart(3)}: ${String(wynik.zrobione).padStart(6)}, ` +
+        `zostalo ${String(wynik.pozostalo).padStart(7)}  (${sekundy(odKiedy)})`
+      );
+    }
+
+    if (wynik.pozostalo === 0 || wynik.zrobione === 0) break;
+
+    podRzad++;
+    if (podRzad >= POD_RZAD_BY_ROSNAC && porcja < porcjaStart) {
+      porcja = Math.min(porcjaStart, Math.floor(porcja * 1.5));
+      podRzad = 0;
+      console.log(`  luzno - porcja zwiekszona do ${porcja}`);
+    }
+  }
+
+  return razem;
+}
+
 async function main() {
   const f = REJESTR[ZRODLO];
   if (!f) {
@@ -200,38 +282,20 @@ async function main() {
   const momentStartu = new Date().toISOString();
 
   const PORCJA = Number(arg.get('porcja') ?? 5000);
-  let razemPrzerobione = 0;
-  let obieg = 0;
 
-  for (;;) {
+  const razemPrzerobione = await wPorcjach('SCALANIA', PORCJA, startScal, async (limit) => {
     const { data, error } = await baza!.rpc('scal_partia', {
       p_zrodlo: ZRODLO,
-      p_limit: PORCJA,
+      p_limit: limit,
       // Feed wzbogacajacy dopina oferty do pozycji, ktore juz sa,
       // i nie zaklada nowych - patrz komentarz przy tylkoOferty.
       p_tylko_oferty: f.tylkoOferty === true,
     });
+    if (error) return { wynik: null, blad: error.message };
 
-    if (error) {
-      console.error('BLAD SCALANIA:', error.message);
-      process.exit(1);
-    }
-
-    const wiersz = (data ?? [])[0] as { przerobione: number; pozostalo: number } | undefined;
-    if (!wiersz) break;
-
-    razemPrzerobione += wiersz.przerobione;
-    obieg++;
-
-    if (wiersz.przerobione > 0) {
-      console.log(
-        `  porcja ${String(obieg).padStart(3)}: ${String(wiersz.przerobione).padStart(6)} wierszy, ` +
-        `zostalo ${String(wiersz.pozostalo).padStart(7)}  (${sekundy(startScal)})`
-      );
-    }
-
-    if (wiersz.pozostalo === 0 || wiersz.przerobione === 0) break;
-  }
+    const w = (data ?? [])[0] as { przerobione: number; pozostalo: number } | undefined;
+    return { wynik: w ? { zrobione: w.przerobione, pozostalo: w.pozostalo } : null, blad: null };
+  });
 
   console.log(`  scalonych wierszy: ${razemPrzerobione}`);
 
@@ -258,29 +322,13 @@ async function main() {
   if ((doNaprawy ?? 0) > 0) {
     console.log(`  kolejka uzupelniona o ${doNaprawy} pozycji z przerwanych przebiegow`);
   }
-  let razemPrzeliczone = 0;
-  obieg = 0;
+  const razemPrzeliczone = await wPorcjach('PRZELICZANIA', PORCJA, startScal, async (limit) => {
+    const { data, error } = await baza!.rpc('przelicz_partie', { p_limit: limit });
+    if (error) return { wynik: null, blad: error.message };
 
-  for (;;) {
-    const { data, error } = await baza!.rpc('przelicz_partie', { p_limit: PORCJA });
-
-    if (error) {
-      console.error('BLAD PRZELICZANIA:', error.message);
-      process.exit(1);
-    }
-
-    const wiersz = (data ?? [])[0] as { przeliczone: number; pozostalo: number } | undefined;
-    if (!wiersz || wiersz.przeliczone === 0) break;
-
-    razemPrzeliczone += wiersz.przeliczone;
-    obieg++;
-    console.log(
-      `  porcja ${String(obieg).padStart(3)}: ${String(wiersz.przeliczone).padStart(6)} pozycji, ` +
-      `zostalo ${String(wiersz.pozostalo).padStart(7)}  (${sekundy(startScal)})`
-    );
-
-    if (wiersz.pozostalo === 0) break;
-  }
+    const w = (data ?? [])[0] as { przeliczone: number; pozostalo: number } | undefined;
+    return { wynik: w ? { zrobione: w.przeliczone, pozostalo: w.pozostalo } : null, blad: null };
+  });
 
   console.log(`  przeliczonych pozycji: ${razemPrzeliczone}`);
 

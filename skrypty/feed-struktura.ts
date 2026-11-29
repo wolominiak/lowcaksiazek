@@ -184,6 +184,42 @@ function opiszXml(tekst: string) {
   }
 }
 
+/**
+ * Szukanie slowa w calej probce.
+ *
+ * Tabela pokrycia pokazuje tylko to, co wystepuje w rozpoznanych
+ * rekordach. Jesli atrybut siedzi przy co setnym produkcie - jak
+ * oznaczenie bestsellera - moze go nie byc w probce ani razu, a wtedy
+ * "nie ma takiego pola" i "nie ma go w pierwszych 2 MB" wygladaja
+ * identycznie. To rozstrzyga ktore.
+ */
+function poszukaj(tekst: string, czego: string) {
+  const igla = czego.toLowerCase();
+  const male = tekst.toLowerCase();
+  const trafienia: string[] = [];
+  let od = 0;
+
+  for (;;) {
+    const i = male.indexOf(igla, od);
+    if (i < 0 || trafienia.length >= 8) break;
+    trafienia.push(tekst.slice(Math.max(0, i - 90), i + igla.length + 90));
+    od = i + igla.length;
+  }
+
+  console.log('');
+  console.log(`SZUKANIE "${czego}" W CALEJ PROBCE`);
+  console.log('-'.repeat(118));
+  if (trafienia.length === 0) {
+    console.log('ani razu - w tej probce tego slowa nie ma');
+    console.log('(zwieksz --bajty, jesli atrybut moze siedziec przy nielicznych produktach)');
+    return;
+  }
+  console.log(`trafien: ${trafienia.length}${trafienia.length >= 8 ? '+ (pokazuje pierwsze 8)' : ''}`);
+  for (const t of trafienia) {
+    console.log('  …' + t.replace(/\s+/g, ' ').trim() + '…');
+  }
+}
+
 function opiszInne(tekst: string, typ: string) {
   console.log('Format         :', typ.toUpperCase());
   console.log('');
@@ -211,6 +247,9 @@ async function main() {
     opiszXml(czysty);
   }
   else opiszInne(tekst, typ);
+
+  const czego = arg.get('szukaj');
+  if (czego) poszukaj(tekst, czego);
 }
 
 main().catch((e) => {

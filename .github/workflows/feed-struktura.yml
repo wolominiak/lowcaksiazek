@@ -19,6 +19,10 @@ on:
         description: 'Ile bajtow poczatku pobrac'
         required: false
         default: '2000000'
+      szukaj:
+        description: 'Slowo do wyszukania w calej probce (np. Bestseller)'
+        required: false
+        default: ''
 
 jobs:
   struktura:
@@ -33,9 +37,13 @@ jobs:
       - name: Instalacja
         run: npm ci
       - name: Struktura
+        env:
+          ADRES: ${{ inputs.adres }}
+          REKORD: ${{ inputs.rekord }}
+          BAJTY: ${{ inputs.bajty }}
+          SZUKAJ: ${{ inputs.szukaj }}
         run: |
-          if [ -n "${{ inputs.rekord }}" ]; then
-            npm run feed:struktura -- --adres="${{ inputs.adres }}" --rekord="${{ inputs.rekord }}" --bajty=${{ inputs.bajty }}
-          else
-            npm run feed:struktura -- --adres="${{ inputs.adres }}" --bajty=${{ inputs.bajty }}
-          fi
+          DODATKI=""
+          [ -n "$REKORD" ] && DODATKI="$DODATKI --rekord=$REKORD"
+          [ -n "$SZUKAJ" ] && DODATKI="$DODATKI --szukaj=$SZUKAJ"
+          npm run feed:struktura -- --adres="$ADRES" --bajty="$BAJTY" $DODATKI
