@@ -36,8 +36,25 @@ import { bazaSerwerowa } from './supabase';
  */
 export const DOCIAGANIE_WLACZONE = process.env.DOCIAGANIE === '1';
 
-/** Jak dlugo oferty z API uznajemy za swieze. */
-export const SWIEZOSC_GODZIN = 12;
+/*
+ * POZIOMY SWIEZOSCI.
+ *
+ * Stara wersja serwisu miala to samo, zapisane jako tier_dni:
+ * pozycja, ktora ktos ogladal, odswiezala sie co godzine, a reszta
+ * katalogu co tydzien albo co miesiac. Sens jest prosty: cena,
+ * na ktora nikt nie patrzy, moze poczekac, a cena na stronie,
+ * do ktorej ludzie klikaja, nie moze byc nieaktualna.
+ *
+ * My mamy lepszy sygnal niz tamta wersja. Ona zgadywala po roku
+ * wydania i liczbie wejsc z wlasnego licznika odslon; my wiemy,
+ * z ktorej pozycji ktos naprawde PRZESZEDL DO SKLEPU - czyli byl
+ * gotow kupic. To najmocniejszy dowod zainteresowania, jaki ten
+ * serwis moze miec.
+ */
+export const SWIEZOSC_GORACE_GODZIN = 2;
+export const SWIEZOSC_GODZIN = 24;
+/** Po tylu dniach bez przejscia pozycja przestaje byc "goraca". */
+const GORACE_PRZEZ_DNI = 7;
 
 export type DoDociagniecia = {
   id: number;
@@ -46,13 +63,24 @@ export type DoDociagniecia = {
   autor: string | null;
   bbOid: string | null;
   cenySprawdzone: string | null;
+  /** Ostatnie przejscie do sklepu z tej pozycji. */
+  klikniete?: string | null;
 };
 
-export function wymagaOdswiezenia(k: { cenySprawdzone: string | null }): boolean {
+export function wymagaOdswiezenia(k: {
+  cenySprawdzone: string | null;
+  klikniete?: string | null;
+}): boolean {
   if (!DOCIAGANIE_WLACZONE) return false;
   if (!k.cenySprawdzone) return true;
-  const wiek = Date.now() - new Date(k.cenySprawdzone).getTime();
-  return wiek > SWIEZOSC_GODZIN * 3600_000;
+
+  const teraz = Date.now();
+  const goraca =
+    !!k.klikniete &&
+    teraz - new Date(k.klikniete).getTime() < GORACE_PRZEZ_DNI * 24 * 3600_000;
+
+  const prog = (goraca ? SWIEZOSC_GORACE_GODZIN : SWIEZOSC_GODZIN) * 3600_000;
+  return teraz - new Date(k.cenySprawdzone).getTime() > prog;
 }
 
 /** ISBN w postaci, ktorej oczekuje API: same cyfry i ewentualne X. */

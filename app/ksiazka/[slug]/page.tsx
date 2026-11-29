@@ -35,6 +35,7 @@ type KsiazkaPelna = {
   indeksowalna: boolean;
   bb_oid: string | null;
   ceny_sprawdzone: string | null;
+  klikniete: string | null;
   oferty: Oferta[] | null;
   ksiazka_autor:
     | { kolejnosc: number; autorzy: { slug: string; nazwa: string } | null }[]
@@ -53,7 +54,7 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     .from('ksiazki')
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
-        'cena_min, ofert, formaty, indeksowalna, bb_oid, ceny_sprawdzone, ' +
+        'cena_min, ofert, formaty, indeksowalna, bb_oid, ceny_sprawdzone, klikniete, ' +
       'ksiazka_autor(kolejnosc, autorzy(slug, nazwa)), ' +
         'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, logo_url, abonament))'
     )
@@ -211,7 +212,10 @@ export default async function StronaKsiazki({
    * a pelny komplet ofert widzi przy nastepnym wejsciu on albo ktos
    * po nim. Ksiazki, ktorych nikt nie oglada, nie kosztuja nic.
    */
-  if (wymagaOdswiezenia({ cenySprawdzone: k.ceny_sprawdzone })) {
+  if (wymagaOdswiezenia({
+    cenySprawdzone: k.ceny_sprawdzone,
+    klikniete: k.klikniete,
+  })) {
     after(async () => {
       await dociagnijOferty({
         id: k.id,
@@ -220,6 +224,7 @@ export default async function StronaKsiazki({
         autor: k.autor_tekst,
         bbOid: k.bb_oid,
         cenySprawdzone: k.ceny_sprawdzone,
+        klikniete: k.klikniete,
       });
     });
   }

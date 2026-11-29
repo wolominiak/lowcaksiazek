@@ -1,6 +1,6 @@
 import { baza, brakiKonfiguracji, konfiguracjaOk } from '@/lib/supabase';
 import { BUYBOX_ID, BUYBOX_SPACE, zapytajBuyboxPelne } from '@/lib/buybox';
-import { SWIEZOSC_GODZIN, dociagnijOferty, DOCIAGANIE_WLACZONE, zapiszNumerySklepow } from '@/lib/dociaganie';
+import { SWIEZOSC_GODZIN, SWIEZOSC_GORACE_GODZIN, dociagnijOferty, DOCIAGANIE_WLACZONE, zapiszNumerySklepow } from '@/lib/dociaganie';
 
 /**
  * Strona diagnostyczna: lowcaksiazek.pl/stan
@@ -75,7 +75,8 @@ export async function GET(zadanie: Request) {
   dodaj('Przestrzen partnerska     : ' + BUYBOX_SPACE);
   dodaj('Dociaganie przy wejsciach : ' +
         (DOCIAGANIE_WLACZONE ? 'WLACZONE' : 'wylaczone (DOCIAGANIE=1 wlacza)'));
-  dodaj('Odswiezanie co            : ' + SWIEZOSC_GODZIN + ' h');
+  dodaj('Odswiezanie, pozycje ogladane: co ' + SWIEZOSC_GORACE_GODZIN + ' h');
+  dodaj('Odswiezanie, reszta katalogu : co ' + SWIEZOSC_GODZIN + ' h');
   const kluczSerwerowy = !!process.env.SUPABASE_KLUCZ_SERWEROWY;
   dodaj('Klucz serwerowy do zapisu : ' + (kluczSerwerowy ? 'jest' : 'BRAK'));
   if (!kluczSerwerowy) {
