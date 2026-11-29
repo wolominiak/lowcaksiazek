@@ -206,6 +206,26 @@ export async function dociagnijOferty(
     // ktora nie moze poprowadzic do cudzej ksiazki.
     await zapiszNumerySklepow(oferty);
 
+    /*
+     * Uzupelnienie brakujacego autora.
+     *
+     * Feedy Empika i Swiata Ksiazki nie podaja autora wcale, a bez
+     * niego pozycja nie ma odnosnika do autora, nie trafia na jego
+     * strone i nie da sie jej bezpiecznie scalic z innym wydaniem.
+     * Koperta odpowiedzi niesie autora produktu, wiec bierzemy go
+     * przy okazji - ale TYLKO gdy pole jest puste; autora z feedu
+     * nie nadpisujemy, bo feed podaje go za wydawca.
+     */
+    if (odp.autor) {
+      const { error: bladAutora } = await baza.rpc('uzupelnij_autora', {
+        p_ksiazka: k.id,
+        p_autor: odp.autor,
+      });
+      if (bladAutora) {
+        console.error('Uzupelnienie autora, ksiazka', k.id, '-', bladAutora.message);
+      }
+    }
+
     const { data, error } = await baza.rpc('dopisz_oferty_api', {
       p_ksiazka: k.id,
       p_tytul: odp.tytul,
