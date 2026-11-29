@@ -16,7 +16,7 @@
  * Klucz serwerowy omija RLS, wiec nie ma prawa trafic do przegladarki.
  */
 
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { REJESTR, zRekordu, type Oferta } from '../lib/feedy';
 import { czytajRekordy } from '../lib/feed-czytnik';
 
@@ -34,6 +34,29 @@ const WYMUS = arg.has('wymus');
 
 function sekundy(od: number): string {
   return ((Date.now() - od) / 1000).toFixed(1) + ' s';
+}
+
+/* ---------- blokada scalania ---------- */
+
+/*
+ * Uchwyt trzymany na poziomie modulu, bo zwolnic blokade trzeba TAKZE
+ * przy wyjsciu z bledem. Bez tego przerwany przebieg zostawialby ja
+ * zajeta i kazdy nastepny import czekalby do przeterminowania.
+ */
+let blokada: { baza: SupabaseClient; wlasciciel: string } | null = null;
+
+async function wyjdz(kod: number): Promise<never> {
+  if (blokada) {
+    const { baza, wlasciciel } = blokada;
+    blokada = null;
+    try {
+      await baza.rpc('zwolnij_blokade', { p_nazwa: 'scalanie', p_wlasciciel: wlasciciel });
+    } catch {
+      // Blokada przeterminuje sie sama - to nie powod, zeby ukryc
+      // prawdziwy blad, ktory nas tu przyprowadzil.
+    }
+  }
+  process.exit(kod);
 }
 
 /* ---------- porcje odporne na limit czasu ---------- */
@@ -90,7 +113,7 @@ async function wPorcjach(
         continue;
       }
       console.error(`BLAD ${etykieta}:`, blad);
-      process.exit(1);
+      await wyjdz(1);
     }
 
     if (!wynik) break;
@@ -273,6 +296,57 @@ async function main() {
    * w petli. Wtedy wielkosc feedu przestaje miec znaczenie: 80 tysiecy
    * ofert i dwa miliony przechodza tak samo, tylko dluzej.
    */
+  /*
+   * BLOKADA NA CZAS SCALANIA.
+   *
+   * Pobieranie i parsowanie moga isc rownolegle - kazdy przebieg pisze
+   * do import_oferty pod wlasnym kluczem zrodla. Scalanie nie moze,
+   * z dwoch powodow:
+   *
+   * 1. scal_nowe_partia zaklada nowe pozycje katalogu. Dwa przebiegi
+   *    niosace te sama ksiazke zaloza ja DWA RAZY - jeden pod slugiem
+   *    "tytul-autor", drugi "tytul-autor-2". Zaden nie zglosi bledu,
+   *    bo funkcja ma obsluge konfliktu slugow i doklada koncowke.
+   *    Efekt: jedna ksiazka na dwoch podstronach.
+   *
+   * 2. przelicz_partie nie filtruje po zrodle. Przebieg A moze
+   *    przeliczyc ksiazke, zanim B dopisze do niej oferte, a potem
+   *    skasowac ja z kolejki - zostaje nieaktualny licznik.
+   */
+  const WLASCICIEL = `${ZRODLO}/${process.env.GITHUB_RUN_ID ?? process.pid}`;
+  const CZEKANIE_MIN = Number(arg.get('czekaj') ?? 30);
+  const koniecCzekania = Date.now() + CZEKANIE_MIN * 60_000;
+
+  for (;;) {
+    const { data, error } = await baza!.rpc('zajmij_blokade', {
+      p_nazwa: 'scalanie',
+      p_wlasciciel: WLASCICIEL,
+    });
+
+    if (error) {
+      console.error('BLAD BLOKADY:', error.message);
+      process.exit(1);
+    }
+
+    const b = (data ?? [])[0] as { zajeta: boolean; przez: string; od: string } | undefined;
+    if (b?.zajeta) {
+      blokada = { baza: baza!, wlasciciel: WLASCICIEL };
+      break;
+    }
+
+    if (Date.now() > koniecCzekania) {
+      console.error();
+      console.error('>>> NIE DOCZEKALEM SIE BLOKADY SCALANIA');
+      console.error(`>>> Scala teraz: ${b?.przez ?? '?'} (od ${b?.od ?? '?'})`);
+      console.error('>>> Sparsowane oferty zostaja w tabeli przejsciowej,');
+      console.error('>>> wiec powtorzenie importu nie zaczyna od zera.');
+      process.exit(3);
+    }
+
+    console.log(`  czekam na blokade scalania - zajeta przez ${b?.przez ?? '?'}`);
+    await new Promise((r) => setTimeout(r, 15_000));
+  }
+
   console.log('\n--- SCALANIE Z KATALOGIEM ---');
   const startScal = Date.now();
 
@@ -294,7 +368,7 @@ async function main() {
   const { data: noweSklepy, error: bladSklepow } = await baza!.rpc('scal_sklepy');
   if (bladSklepow) {
     console.error('BLAD PRZY ZAKLADANIU SKLEPOW:', bladSklepow.message);
-    process.exit(1);
+    await wyjdz(1);
   }
   console.log(`  sklepy: dopisano ${noweSklepy ?? 0}`);
 
@@ -391,7 +465,7 @@ async function main() {
 
   if (bladKonca) {
     console.error('BLAD DOMKNIECIA:', bladKonca.message);
-    process.exit(1);
+    await wyjdz(1);
   }
 
   for (const w of (koniec ?? []) as { etap: string; ile: number }[]) {
@@ -408,7 +482,7 @@ async function main() {
 
   if (bladListy) {
     console.error('BLAD POBIERANIA SKLEPOW:', bladListy.message);
-    process.exit(1);
+    await wyjdz(1);
   }
 
   let razemPlanow = 0;
@@ -419,7 +493,7 @@ async function main() {
 
     if (error) {
       console.error(`BLAD ROZPOZNANIA ABONAMENTU (${s.nazwa}):`, error.message);
-      process.exit(1);
+      await wyjdz(1);
     }
 
     const w = (data ?? [])[0] as { oznaczonych: number; abonament: boolean } | undefined;
@@ -433,6 +507,11 @@ async function main() {
   console.log(`  sklepy abonamentowe: ${abonamentowe.length > 0 ? abonamentowe.join(', ') : 'brak'}`);
 
   console.log(`\nscalanie: ${sekundy(startScal)}, calosc: ${sekundy(start)}`);
+
+  if (blokada) {
+    await baza!.rpc('zwolnij_blokade', { p_nazwa: 'scalanie', p_wlasciciel: WLASCICIEL });
+    blokada = null;
+  }
 }
 
 function doWiersza(o: Oferta, zrodlo: string): Record<string, unknown> {
@@ -455,7 +534,8 @@ function doWiersza(o: Oferta, zrodlo: string): Record<string, unknown> {
   };
 }
 
-main().catch((e) => {
+main().catch(async (e) => {
   console.error('BLAD:', e instanceof Error ? e.message : String(e));
-  process.exit(1);
+  // wyjdz() zwalnia blokade scalania, jesli ten przebieg ja trzymal.
+  await wyjdz(1);
 });
