@@ -95,8 +95,34 @@ async function main() {
   }
 
   if (arg.has('surowo')) {
-    console.log('\n─── pelne dane ───');
-    console.log(JSON.stringify(oferty, null, 2));
+    /*
+     * SUROWA ODPOWIEDZ, nie nasze zmapowane oferty.
+     *
+     * Szukamy identyfikatora PRODUKTU (oid), ktory widget w panelu
+     * pokazuje jako data-bb-oid. Punkt 6 dokumentacji nazywa go
+     * jedynym pewnym sposobem wskazania wlasciwej pozycji, gdy API
+     * myli produkty - ale nie wiemy, czy odpowiedz go niesie.
+     * Dlatego wypisujemy WSZYSTKIE pola najwyzszego poziomu
+     * i jeden wpis oferty w calosci, zamiast tego, co juz czytamy.
+     */
+    console.log('\n─── SUROWA ODPOWIEDZ, pola najwyzszego poziomu ───');
+    const pytanie = new URLSearchParams(parametry);
+    const adres = `https://buybox.click/${encodeURIComponent(BUYBOX_ID)}/buybox.json?${pytanie}`;
+    const surowa = await (await fetch(adres, {
+      headers: { 'User-Agent': 'LowcaKsiazek/2.0 (+https://lowcaksiazek.pl)' },
+    })).json() as Record<string, unknown>;
+
+    for (const [k, v] of Object.entries(surowa)) {
+      if (k === 'data') {
+        const wpisy = Object.entries(v as Record<string, unknown>);
+        console.log(`data: ${wpisy.length} ofert, klucz pierwszej:`);
+        console.log('  ' + (wpisy[0]?.[0] ?? '(brak)'));
+        console.log('  pierwszy wpis w calosci:');
+        console.log('  ' + JSON.stringify(wpisy[0]?.[1], null, 2).replace(/\n/g, '\n  '));
+      } else {
+        console.log(`${k}: ${JSON.stringify(v)}`);
+      }
+    }
   }
 }
 

@@ -29,6 +29,10 @@ on:
         description: 'Albo identyfikator produktu w BUY.BOX'
         required: false
         default: ''
+      surowo:
+        description: 'Pokaz surowa odpowiedz API z wszystkimi polami (tak/nie)'
+        required: false
+        default: 'nie'
 
 jobs:
   podglad:
@@ -53,10 +57,13 @@ jobs:
           # wtedy, gdy nie nadpiszemy jej pustka - stad ten warunek.
           BUYBOX_ID: ${{ secrets.BUYBOX_ID || '21555' }}
         run: |
+          SUROWO=""
+          if [ "${{ inputs.surowo }}" = "tak" ]; then SUROWO="--surowo"; fi
+
           if [ -n "${{ inputs.oid }}" ]; then
-            npm run buybox -- --oid="${{ inputs.oid }}"
+            npm run buybox -- --oid="${{ inputs.oid }}" $SUROWO
           elif [ -n "${{ inputs.isbn }}" ]; then
-            npm run buybox -- --isbn="${{ inputs.isbn }}"
+            npm run buybox -- --isbn="${{ inputs.isbn }}" $SUROWO
           else
-            npm run buybox -- --tytul="${{ inputs.tytul }}" --autor="${{ inputs.autor }}"
+            npm run buybox -- --tytul="${{ inputs.tytul }}" --autor="${{ inputs.autor }}" $SUROWO
           fi
