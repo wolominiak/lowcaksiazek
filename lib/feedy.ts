@@ -146,22 +146,18 @@ export const REJESTR: Record<string, Feed> = {
     isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
-  'swiatksiazki-ksiazka': {
-    url: 'https://www.swiatksiazki.pl/media/sample/a732b918/bb/bb-ksiazka.xml',
-    sklep: 'swiatksiazki.pl',
-    format: 'papier',
-    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
-    // Ten feed NIE zawiera autora - pole "Producent" to wydawnictwo.
-    // Autora dobieramy po ISBN-ie z innych zrodel.
-    autor: 'brak',
-  },
-  'swiatksiazki-ebook': {
-    url: 'https://www.swiatksiazki.pl/media/sample/a732b918/bb/bb-ebook.xml',
-    sklep: 'swiatksiazki.pl',
-    format: 'ebook',
-    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
-    autor: 'brak',
-  },
+  /*
+   * Swiat Ksiazki stal tu kiedys pod czterema kluczami: te same dwa
+   * adresy jako 'swiatksiazki-ksiazka'/'-ebook' i jako
+   * 'swiatksiazki-bb-ksiazka'/'-bb-ebook'. Zostaly wersje -bb-, bo
+   * maja tylkoOferty: true.
+   *
+   * Te drugie byly nie tylko zbedne, ale grozne: bez tylkoOferty
+   * zakladalyby NOWE pozycje katalogu z pustym autorem, bo ten feed
+   * autora nie podaje ("Producent" to wydawnictwo). Scalanie zostaje
+   * wtedy z samym tytulem - czyli dokladnie blad, przez ktory "Ciern"
+   * Zarskiego dolaczyl sie do "Ciern" Kingfishera.
+   */
   dadada: {
     url: 'https://dadada.pl/BuyBox/products-vpbtzF9S.xml',
     sklep: 'dadada.pl',

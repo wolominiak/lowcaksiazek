@@ -121,8 +121,25 @@ async function wPorcjach(
 async function main() {
   const f = REJESTR[ZRODLO];
   if (!f) {
+    /*
+     * Lista kluczy wprost w komunikacie, nie odeslanie do komendy.
+     * Import chodzi z zakladki Actions, gdzie nikt nie ma konsoli -
+     * "Lista: npx tsx skrypty/feed.ts --lista" bylo rada, ktorej nie
+     * da sie wykonac w miejscu, w ktorym blad sie pokazuje.
+     */
     console.error(`Nieznane zrodlo: "${ZRODLO}"`);
-    console.error('Lista: npx tsx skrypty/feed.ts --lista');
+    console.error('');
+    console.error('Dostepne klucze:');
+    for (const klucz of Object.keys(REJESTR).sort()) {
+      console.error(`  ${klucz.padEnd(26)} ${REJESTR[klucz].sklep}`);
+    }
+
+    // Najczestsza pomylka to klucz bez koncowki formatu.
+    const bliskie = Object.keys(REJESTR).filter((k) => k.startsWith(ZRODLO));
+    if (bliskie.length > 0) {
+      console.error('');
+      console.error(`Chodzilo moze o: ${bliskie.join(', ')}`);
+    }
     process.exit(1);
   }
 

@@ -12,9 +12,30 @@ name: Import feedu
 on:
   workflow_dispatch:
     inputs:
+      # Lista wyboru, nie pole tekstowe. "swiatksiazki" zamiast
+      # "swiatksiazki-bb-ksiazka" zjadlo caly przebieg - a klucz
+      # z koncowka formatu latwo pomylic.
       zrodlo:
-        description: 'Klucz zrodla, np. publio'
+        description: 'Zrodlo feedu'
         required: true
+        type: choice
+        options:
+          - empik
+          - taniaksiazka
+          - gandalf
+          - publio
+          - swiatksiazki-bb-ksiazka
+          - swiatksiazki-bb-ebook
+          - woblink-ksiazka
+          - woblink-ebook
+          - woblink-audiobook
+          - ebookpoint-ksiazka
+          - ebookpoint-ebook
+          - ebookpoint-audiobook
+          - virtualo-ebook
+          - virtualo-audiobook
+          - dadada
+          - audioteka
       limit:
         description: 'Maksymalna liczba rekordow (0 = caly feed)'
         required: false
