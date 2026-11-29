@@ -19,9 +19,9 @@ const DNI = 30;
  * nie naprawilo - wrecz przeciwnie, dolozyloby kolejnych wydan
  * Pana Tadeusza.
  *
- * Teraz liczą sie dwie rzeczy: oznaczenie bestsellera z feedu
- * ksiegarni (sklep wie, co mu schodzi) i wlasne przejscia czytelnikow
- * do sklepu. Przejscia sa mocniejszym sygnalem, ale dopiero od progu
+ * Teraz licza sie trzy rzeczy: oznaczenie bestsellera z feedu
+ * ksiegarni (sklep wie, co mu schodzi), wlasne przejscia czytelnikow
+ * do sklepu oraz rok wydania. Przejscia sa mocniejszym sygnalem, ale dopiero od progu
  * 20 w okresie - ponizej nie znacza nic. Bez progu zakladka pokazala
  * nasze wlasne klikniecia z debugowania linkow: siedem przejsc stalo
  * nad tytulem oznaczonym przez ksiegarnie i dostepnym w 42 sklepach.
@@ -68,7 +68,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description:
       `Tytuły, które księgarnie oznaczają u siebie jako bestsellery, ` +
       `i te, do których najczęściej przechodzą nasi czytelnicy. ` +
-      `Ranking z ostatnich ${DNI} dni, nie liczba wydań.`,
+      `Najnowsze wydania na górze, ranking z ostatnich ${DNI} dni.`,
     alternates: { canonical: '/bestsellery' },
   };
 }
@@ -118,8 +118,9 @@ export default async function Bestsellery() {
           <p className="mt-2 max-w-[62ch]" style={{ color: 'var(--tekst-2)' }}>
             Tytuły, które księgarnie oznaczają u siebie jako bestsellery,
             i te, do których nasi czytelnicy najczęściej przechodzili do
-            sklepu w ciągu ostatnich {DNI} dni. Liczę oznaczenia sprzedażowe
-            i prawdziwe przejścia, nie liczbę wydań.
+            sklepu w ciągu ostatnich {DNI} dni. Najnowsze wydania na górze.
+            Liczę oznaczenia sprzedażowe i prawdziwe przejścia, nie liczbę
+            wydań.
           </p>
           <div className="mt-6">
             {ksiazki.map((k) => (
