@@ -57,8 +57,15 @@ jobs:
 
       - name: Odswiezanie
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_KLUCZ: ${{ secrets.NEXT_PUBLIC_SUPABASE_KLUCZ }}
+          # Adres projektu NIE JEST tajny - siedzi w przegladarce
+          # kazdego odwiedzajacego. Trzymanie go w sekretach nic nie
+          # chronilo, a powodowalo, ze przebieg konczyl sie bledem
+          # u kogos, kto tego sekretu nie zalozyl. Tak samo jest
+          # w workflow importu, ktory z tego powodu dzialal.
+          #
+          # Tajny jest TYLKO klucz serwerowy: omija RLS, wiec nie ma
+          # prawa trafic nigdzie poza srodowisko uruchomieniowe.
+          NEXT_PUBLIC_SUPABASE_URL: https://ijdsmjsnnydmzpqgpfen.supabase.co
           SUPABASE_KLUCZ_SERWEROWY: ${{ secrets.SUPABASE_KLUCZ_SERWEROWY }}
           BUYBOX_ID: ${{ secrets.BUYBOX_ID || '21555' }}
           DOCIAGANIE: '1'

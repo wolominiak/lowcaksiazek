@@ -21,7 +21,26 @@ export const brakiKonfiguracji: string[] = [
 
 export const konfiguracjaOk = brakiKonfiguracji.length === 0;
 
-if (!konfiguracjaOk) {
+/*
+ * Ostrzezenie dotyczy SERWISU, nie skryptow.
+ *
+ * Import i odswiezanie cen chodza na kluczu serwerowym i klienta
+ * publicznego nie uzywaja wcale. Wypisywanie im "zadne dane sie nie
+ * zaladuja, sprawdz /stan" bylo nieprawda, a w logu przebiegu
+ * wygladalo jak awaria - czyli przykrywalo bledy, ktore naprawde
+ * cos znaczyly.
+ */
+/*
+ * NEXT_RUNTIME ustawia Next.js ("nodejs" albo "edge"). W zwyklym
+ * skrypcie uruchomionym przez tsx tej zmiennej nie ma - i to jest
+ * jedyna pewna roznica. Sam klucz serwerowy nie wystarczy: na
+ * Vercelu rowniez jest ustawiony, wiec wyciszylbym ostrzezenie takze
+ * na stronie, czyli tam, gdzie ono naprawde cos znaczy.
+ */
+const skryptSerwerowy =
+  !process.env.NEXT_RUNTIME && !!process.env.SUPABASE_KLUCZ_SERWEROWY;
+
+if (!konfiguracjaOk && !skryptSerwerowy) {
   console.error(
     'Brak zmiennych srodowiskowych: ' + brakiKonfiguracji.join(', ') +
       '. Serwis dziala, ale zadne dane sie nie zaladuja. Sprawdz /stan.'
