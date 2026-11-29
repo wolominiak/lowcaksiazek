@@ -189,6 +189,45 @@ async function main() {
   if (LIMIT !== Infinity) console.log(`Limit rekordow: ${LIMIT}`);
   console.log('='.repeat(70));
 
+  /*
+   * KONTROLA SCHEMATU, ZANIM COKOLWIEK POBIERZEMY.
+   *
+   * Import zapisuje kolumny, ktore dokladamy migracjami. Gdy kod jest
+   * wdrozony, a migracja nie, zapis pada na "Could not find the
+   * 'gatunek' column of 'import_oferty' in the schema cache" - ale
+   * dopiero PO sciagnieciu i sparsowaniu feedu. Przy Empiku to
+   * dziesiec minut pracy wyrzuconych na komunikat, ktory dalo sie
+   * wypisac w dwie sekundy.
+   *
+   * Dwie sondy, obie natychmiastowe:
+   *   - jeden wiersz z tabeli przejsciowej po wszystkie kolumny,
+   *     ktore import zapisuje; PostgREST nazywa brakujaca wprost,
+   *   - scal_partia z nieistniejacym zrodlem, czyli zero wierszy -
+   *     sprawdza, ze funkcja istnieje i ma te sygnature co kod.
+   */
+  if (baza) {
+    const { error: bladKolumn } = await baza
+      .from('import_oferty')
+      .select('zrodlo, sklep, isbn, zewn_id, format, cena, cena_katalogowa, url, tytul, autor, okladka, bestseller, rok, wydawnictwo, gatunek')
+      .limit(1);
+
+    const { error: bladScalania } = await baza.rpc('scal_partia', {
+      p_zrodlo: '__kontrola_schematu__',
+      p_limit: 1,
+      p_tylko_oferty: true,
+    });
+
+    const brak = bladKolumn ?? bladScalania;
+    if (brak) {
+      console.error();
+      console.error('>>> BAZA NIE MA TEGO, CZEGO IMPORT POTRZEBUJE');
+      console.error(`>>> ${brak.message}`);
+      console.error('>>> Wgraj migracje z supabase/migrations i powtorz.');
+      console.error('>>> Nic nie zostalo pobrane ani zmienione.');
+      process.exit(4);
+    }
+  }
+
   /* ---------- zabezpieczenie przed wyczyszczeniem katalogu ---------- */
   let ofertPrzed = 0;
   if (baza) {
