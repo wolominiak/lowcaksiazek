@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { baza } from '@/lib/supabase';
 
-export const revalidate = 86400;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'Wydawnictwa - książki i ceny',
@@ -18,6 +18,8 @@ export default async function Wydawnictwa() {
   const { data, error } = await baza
     .from('wydawnictwa')
     .select('slug, nazwa, ksiazek')
+    // Wydawca bez ani jednego widocznego tytulu to martwy odnosnik.
+    .gt('ksiazek', 0)
     .order('ksiazek', { ascending: false })
     .order('nazwa')
     .limit(300);

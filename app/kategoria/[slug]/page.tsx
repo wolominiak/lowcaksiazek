@@ -5,7 +5,7 @@ import { KartaOkladki } from '@/components/KartaOkladki';
 import { baza, type Ksiazka } from '@/lib/supabase';
 import { zl } from '@/lib/format';
 
-export const revalidate = 86400;
+export const revalidate = 3600;
 
 const NA_STRONE = 60;
 
@@ -36,7 +36,12 @@ export async function generateMetadata({
       `Książki z gatunku ${k.nazwa} z porównaniem cen w księgarniach. ` +
       `Papier, ebook i audiobook - sprawdź, gdzie najtaniej.`,
     alternates: { canonical: `/kategoria/${k.slug}` },
-    robots: { index: k.ksiazek > 0, follow: true },
+    /*
+     * Do indeksu ten sam prog co na liscie gatunkow: dziesiec
+     * tytulow. Strona dziala i jest podlinkowana ze stron ksiazek,
+     * nie zapraszamy do niej tylko wyszukiwarki.
+     */
+    robots: { index: k.ksiazek >= 10, follow: true },
   };
 }
 

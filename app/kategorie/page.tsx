@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { baza } from '@/lib/supabase';
 
-export const revalidate = 86400;
+export const revalidate = 3600;
+
+/** Ponizej tylu tytulow gatunek nie trafia na liste ani do indeksu. */
+export const PROG_TYTULOW = 10;
 
 export const metadata: Metadata = {
   title: 'Gatunki książek - przeglądaj i porównuj ceny',
@@ -21,6 +24,18 @@ export default async function Kategorie() {
     // Tabela kategorii jest drzewem. Gatunki z feedow sa plaskie,
     // czyli siedza w korzeniach - tylko one maja wlasne strony.
     .is('rodzic_id', null)
+    /*
+     * PROG. Sklepy maja rozne drzewa: jedne plytkie ("Ksiazki /
+     * poradniki"), inne bardzo szczegolowe, wiec pierwszy czlon po
+     * "Ksiazki" raz daje "Literatura obyczajowa", a raz "Bal
+     * przebierancow". Z 352 gatunkow 92 ma mniej niz dziesiec
+     * tytulow i to wlasnie te przypadkowe.
+     *
+     * Nie zgaduje po nazwie - licze pozycje. Gatunek, w ktorym jest
+     * mniej niz dziesiec ksiazek, nie jest dzialem do przegladania,
+     * tylko skutkiem tego, ze ktos w sklepie tak nazwal polke.
+     */
+    .gte('ksiazek', PROG_TYTULOW)
     .order('ksiazek', { ascending: false })
     .order('nazwa')
     .limit(300);
