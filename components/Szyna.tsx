@@ -1,12 +1,14 @@
 import Link from 'next/link';
+import { SzynaPasek } from './SzynaPasek';
 
 /**
  * Pozioma szyna z okladkami.
  *
- * Przewijanie natywne, bez JavaScriptu i bez strzalek: na telefonie
- * palec dziala od razu, a na myszy dziala shift i kolko. Strzalki
- * wymagalyby komponentu klienckiego i stanu - dla samego przesuniecia
- * listy to za duzo.
+ * Przewijanie natywne: na telefonie palec dziala od razu, na myszy
+ * shift z kolkiem, z klawiatury strzalki. Do tego dochodza przyciski
+ * (SzynaPasek) - pasek przewijania pod rzedem okladek wygladal jak
+ * element formularza wpuszczony miedzy tresc, a na stronie glownej
+ * bylo go widac trzy razy.
  */
 export function Szyna({
   tytul,
@@ -42,9 +44,7 @@ export function Szyna({
        * ekranu na telefonie, wiec widac, ze lista idzie dalej, zamiast
        * urywac sie rowno z tekstem.
        */}
-      <div className="-mx-5 overflow-x-auto px-5 pt-5 [scrollbar-width:thin]">
-        <div className="flex gap-5 pb-2">{children}</div>
-      </div>
+      <SzynaPasek>{children}</SzynaPasek>
     </section>
   );
 }

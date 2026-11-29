@@ -168,6 +168,21 @@ body {
   transform: rotate(-1.2deg);
 }
 
+/*
+ * Pasek przewijania schowany, przewijanie zostawione.
+ *
+ * Tylko tam, gdzie o kierunku mowi co innego: przy szynie okladek
+ * strzalki, przy zakladkach ofert sama ich liczba. Nigdy na calej
+ * stronie - pasek jest jedyna informacja, ze tresc idzie dalej.
+ */
+.bez-paska {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.bez-paska::-webkit-scrollbar {
+  display: none;
+}
+
 .panel {
   background: var(--tlo-panel);
   border: 1px solid var(--linia);

@@ -20,7 +20,13 @@ export function ZakladkiOfert({ grupy }: { grupy: Grupa[] }) {
       <div
         role="tablist"
         aria-label="Formaty"
-        className="flex gap-7 overflow-x-auto border-b"
+        /*
+         * overflow-y-hidden jest tu KONIECZNE. Przy samym overflow-x
+         * przegladarka podnosi overflow-y z "visible" do "auto" -
+         * i przy zakladkach, ktore wystaja o te -1px marginesu,
+         * pokazywala pionowy suwak obok dwoch pozycji.
+         */
+        className="bez-paska flex gap-7 overflow-x-auto overflow-y-hidden border-b"
         style={{ borderColor: 'var(--linia)' }}
       >
         {grupy.map((g) => {
