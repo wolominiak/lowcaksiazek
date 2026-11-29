@@ -248,11 +248,11 @@ export async function dociagnijOferty(
  * zbieramy je mimochodem, zamiast utrzymywac osobna liste.
  */
 export async function zapiszNumerySklepow(
-  oferty: { sklep: string; shopId: number | null }[]
+  oferty: { sklep: string; shopId: number | null; logo?: string }[]
 ): Promise<number> {
   const znane = oferty
     .filter((o) => o.shopId && o.sklep)
-    .map((o) => ({ nazwa: o.sklep, shopId: o.shopId }));
+    .map((o) => ({ nazwa: o.sklep, shopId: o.shopId, logo: o.logo || null }));
   if (znane.length === 0) return 0;
 
   try {

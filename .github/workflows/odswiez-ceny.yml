@@ -1,0 +1,57 @@
+# Nocne odswiezanie cen z API BUY.BOX.
+#
+# Rola jak "poziom zerowy" w starej wersji: zeby uzytkownik nie
+# trafial na pozycje z cenami sprzed doby. Dociaganie przy wejsciu
+# dziala dalej - to jest uzupelnienie z wyprzedzeniem, nie zamiennik.
+
+name: Odswiez ceny
+
+on:
+  schedule:
+    # 03:17 czasu polskiego (02:17 UTC zima). Nierowna minuta
+    # swiadomie - o pelnych godzinach GitHub kolejkuje najwiecej zadan.
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      minut:
+        description: 'Ile minut ma trwac przebieg'
+        required: false
+        default: '50'
+      na_sekunde:
+        description: 'Ile zapytan na sekunde (stara wersja zmierzyla limit ~1,4/s)'
+        required: false
+        default: '1.5'
+      probny:
+        description: 'Tryb probny - pokaz liste, nie zapisuj (tak/nie)'
+        required: false
+        default: 'nie'
+
+jobs:
+  odswiez:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalacja
+        run: npm ci
+
+      - name: Testy przed uruchomieniem
+        run: npm run buybox:test
+
+      - name: Odswiezanie
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_KLUCZ: ${{ secrets.NEXT_PUBLIC_SUPABASE_KLUCZ }}
+          SUPABASE_KLUCZ_SERWEROWY: ${{ secrets.SUPABASE_KLUCZ_SERWEROWY }}
+          BUYBOX_ID: ${{ secrets.BUYBOX_ID || '21555' }}
+          DOCIAGANIE: '1'
+        run: |
+          PROBNY=""
+          if [ "${{ inputs.probny }}" = "tak" ]; then PROBNY="--probny"; fi
+          npm run podgrzej -- --minut=${{ inputs.minut || 50 }} --na-sekunde=${{ inputs.na_sekunde || 1.5 }} $PROBNY

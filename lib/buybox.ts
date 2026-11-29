@@ -65,6 +65,8 @@ function formatZOdpowiedzi(row: Record<string, unknown>): string {
 
 export type OdpowiedzBB = {
   oferty: OfertaBB[];
+  /** Przestrzen partnerska podana przez samo API (pole spaceId). */
+  space: string;
   /** Tytul produktu, ktory API faktycznie znalazlo. */
   tytul: string;
   /** Autor produktu. */
@@ -84,7 +86,7 @@ export async function zapytajBuyboxPelne(
   parametry: Record<string, string>,
   limitMs = 8000
 ): Promise<OdpowiedzBB> {
-  const puste: OdpowiedzBB = { oferty: [], tytul: '', autor: '', okladka: '' };
+  const puste: OdpowiedzBB = { oferty: [], tytul: '', autor: '', okladka: '', space: '' };
   const pytanie = new URLSearchParams(parametry);
   const adres = `https://buybox.click/${encodeURIComponent(BUYBOX_ID)}/buybox.json?${pytanie}`;
 
@@ -113,6 +115,7 @@ export async function zapytajBuyboxPelne(
     name?: unknown;
     info?: unknown;
     image?: unknown;
+    spaceId?: unknown;
   };
   if (k?.status === false || !k?.data) return puste;
 
@@ -121,6 +124,9 @@ export async function zapytajBuyboxPelne(
     tytul: String(k.name ?? '').trim(),
     autor: String(k.info ?? '').trim(),
     okladka: String(k.image ?? '').trim(),
+    // API samo podaje przestrzen partnerska - lepsze zrodlo niz stala
+    // w kodzie, bo gdy sie zmieni, linki nie przestana dzialac po cichu.
+    space: String(k.spaceId ?? '').trim(),
   };
 }
 
