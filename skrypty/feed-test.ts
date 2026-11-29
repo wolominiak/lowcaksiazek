@@ -65,7 +65,7 @@ const PRZYPADKI: Przypadek[] = [
   },
   {
     nazwa: 'Swiat Ksiazki: brak autora, cena 33.500000, dopisek w tytule',
-    klucz: 'swiatksiazki-ksiazka',
+    klucz: 'swiatksiazki-bb-ksiazka',
     xml: `<offers><o url="https://swiatksiazki.pl/p/4" price="33.500000">
             <name>Kairos | Odbiór w księgarni za 0 zł lub wysyłka od 8,99 zł</name>
             <attrs><a name="ISBN">9788381439992</a><a name="Producent">Świat Książki</a></attrs>
@@ -163,7 +163,7 @@ const PRZYPADKI: Przypadek[] = [
   },
   {
     nazwa: 'Dopisek (e-book) na koncu tytulu jest usuwany',
-    klucz: 'swiatksiazki-ebook',
+    klucz: 'swiatksiazki-bb-ebook',
     xml: `<offers><o url="u" price="18.00">
             <name>Berek (e-book)</name>
             <attrs><a name="ISBN">9788360000748</a></attrs>
@@ -172,7 +172,7 @@ const PRZYPADKI: Przypadek[] = [
   },
   {
     nazwa: 'Nawias w srodku tytulu zostaje - to numer tomu albo seria',
-    klucz: 'swiatksiazki-ebook',
+    klucz: 'swiatksiazki-bb-ebook',
     xml: `<offers><o url="u" price="18.00">
             <name>Opowiastki familijne (1) i dalszy ciag</name>
             <attrs><a name="ISBN">9788375695502</a></attrs>
