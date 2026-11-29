@@ -3,30 +3,39 @@ import { BAZOWY, NA_PLIK, naglowkiXml } from '@/lib/mapa';
 
 export const revalidate = 600;
 
+type Czesc = { czesc: number; ile: number; zmieniono: string | null };
+
 /** Plik nadrzedny: wskazuje pozostale czesci mapy. */
 export async function GET() {
-  const { count } = await baza
-    .from('ksiazki')
-    .select('id', { count: 'exact', head: true })
-    .eq('indeksowalna', true);
-
-  const czesci = Math.max(1, Math.ceil((count ?? 0) / NA_PLIK));
+  const { data } = await baza.rpc('mapa_czesci', { p_na_plik: NA_PLIK });
+  const czesci = (data ?? []) as Czesc[];
 
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
   xml += '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+
   /*
-   * lastmod przy kazdej czesci. Bez niego Google nie ma sygnalu,
-   * ze plik sie zmienil, i odklada ponowne pobranie - a przy
-   * rosnacym katalogu kazda zwloka to tysiace stron, ktorych
-   * wyszukiwarka nie widzi.
+   * lastmod bierzemy z danych, nie z zegara.
+   *
+   * Pierwsza wersja wstawiala dzisiejsza date przy kazdej czesci, przy
+   * kazdym zadaniu. To mowi Google, ze wszystko zmienilo sie dzis,
+   * takze gdy nic sie nie zmienilo - a wtedy lastmod przestaje byc
+   * sygnalem i wyszukiwarka zaczyna go ignorowac. Przy rosnacym
+   * katalogu to jedyna informacja, ze warto pobrac plik ponownie.
    */
-  const dzis = new Date().toISOString().slice(0, 10);
+  const najswiezsza = czesci
+    .map((c) => c.zmieniono)
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
 
   xml += `  <sitemap><loc>${BAZOWY}/sitemap-strony.xml</loc>` +
-         `<lastmod>${dzis}</lastmod></sitemap>\n`;
-  for (let n = 1; n <= czesci; n++) {
-    xml += `  <sitemap><loc>${BAZOWY}/sitemap-ksiazki-${n}.xml</loc>` +
-           `<lastmod>${dzis}</lastmod></sitemap>\n`;
+         (najswiezsza ? `<lastmod>${najswiezsza.slice(0, 10)}</lastmod>` : '') +
+         '</sitemap>\n';
+
+  for (const c of czesci) {
+    xml += `  <sitemap><loc>${BAZOWY}/sitemap-ksiazki-${c.czesc}.xml</loc>` +
+           (c.zmieniono ? `<lastmod>${c.zmieniono.slice(0, 10)}</lastmod>` : '') +
+           '</sitemap>\n';
   }
   xml += '</sitemapindex>\n';
 

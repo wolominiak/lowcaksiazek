@@ -1,6 +1,7 @@
 import { baza, brakiKonfiguracji, konfiguracjaOk } from '@/lib/supabase';
 import { BUYBOX_ID, BUYBOX_SPACE, zapytajBuyboxPelne } from '@/lib/buybox';
 import { SWIEZOSC_GODZIN, SWIEZOSC_GORACE_GODZIN, dociagnijOferty, DOCIAGANIE_WLACZONE, zapiszNumerySklepow } from '@/lib/dociaganie';
+import { BAZOWY, NA_PLIK } from '@/lib/mapa';
 
 /**
  * Strona diagnostyczna: lowcaksiazek.pl/stan
@@ -221,6 +222,68 @@ export async function GET(zadanie: Request) {
   } catch (e) {
     dodaj('ODPOWIEDZ : WYJATEK po ' + (Date.now() - start) + ' ms');
     dodaj('Tresc     : ' + (e instanceof Error ? e.message : String(e)));
+  }
+
+  /*
+   * KONTROLA MAPY STRONY: /stan?mapa=1
+   *
+   * Search Console podaje jedna liczbe i nie mowi, skad sie wziela.
+   * Raz bylo rowne 100 000 przy katalogu 201 103 - okazalo sie, ze
+   * Google trzymal w cache stary plik nadrzedny z pieciu czesci.
+   * Zeby takich rzeczy nie zgadywac, strona sprawdza sie sama:
+   * pobiera swoja mape, kazda czesc po kolei, i liczy adresy
+   * w odpowiedzi. Liczba z bazy obok liczby faktycznie podanej -
+   * roznica wskazuje, gdzie dokladnie coś gubi adresy.
+   */
+  if (new URL(zadanie.url).searchParams.get('mapa') === '1') {
+    dodaj();
+    dodaj('--- KONTROLA MAPY STRONY ---');
+    try {
+      const { data: czesciBazy } = await baza.rpc('mapa_czesci', { p_na_plik: NA_PLIK });
+      const oczekiwane = new Map<number, number>(
+        ((czesciBazy ?? []) as { czesc: number; ile: number }[]).map((c) => [c.czesc, c.ile])
+      );
+      const sumaBazy = [...oczekiwane.values()].reduce((a, b) => a + b, 0);
+      dodaj(`Baza: ${oczekiwane.size} czesci, ${sumaBazy} pozycji indeksowalnych`);
+      dodaj();
+
+      const odp = await fetch(`${BAZOWY}/sitemap.xml`, { cache: 'no-store' });
+      const indeks = await odp.text();
+      const adresy = [...indeks.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+      dodaj(`Plik nadrzedny: HTTP ${odp.status}, ${adresy.length} plikow`);
+      dodaj();
+      dodaj('PLIK'.padEnd(34) + 'HTTP'.padEnd(7) + 'ADRESOW'.padEnd(10) + 'Z BAZY'.padEnd(9) + 'kB');
+      dodaj('-'.repeat(72));
+
+      let razem = 0;
+      for (const adres of adresy) {
+        const r = await fetch(adres, { cache: 'no-store' });
+        const tekst = await r.text();
+        const ile = (tekst.match(/<loc>/g) ?? []).length;
+        razem += ile;
+
+        const nr = adres.match(/ksiazki-(\d+)\.xml/);
+        const zBazy = nr ? (oczekiwane.get(Number(nr[1])) ?? 0) : null;
+        const nazwa = adres.replace(BAZOWY + '/', '');
+
+        dodaj(
+          nazwa.padEnd(34) +
+          String(r.status).padEnd(7) +
+          String(ile).padEnd(10) +
+          (zBazy === null ? '-' : String(zBazy)).padEnd(9) +
+          (tekst.length / 1024).toFixed(0) +
+          (zBazy !== null && zBazy !== ile ? '   <-- ROZNICA' : '')
+        );
+      }
+      dodaj('-'.repeat(72));
+      dodaj(`Adresow razem w mapie: ${razem}`);
+      dodaj(`Z tego ksiazek wedlug bazy: ${sumaBazy}`);
+    } catch (e) {
+      dodaj('WYJATEK: ' + (e instanceof Error ? e.message : String(e)));
+    }
+  } else {
+    dodaj();
+    dodaj('Kontrola mapy strony      : dopisz ?mapa=1 do adresu');
   }
 
   dodaj();
