@@ -1,0 +1,193 @@
+/*
+ * ROZPOZNANIE STRUKTURY NIEZNANEGO FEEDU
+ *
+ *   npm run feed:struktura -- --adres="https://..."
+ *
+ * Po co osobne narzedzie: rejestr feedow wymaga mapowania pol, a zeby
+ * je napisac, trzeba najpierw zobaczyc, jak feed wyglada. Dotad kazdy
+ * nowy feed wymagal zgadywania albo recznego ogladania pliku o 150 MB.
+ *
+ * Pobiera TYLKO poczatek pliku (domyslnie 2 MB) i przerywa polaczenie.
+ * Rozpoznaje XML, JSON i CSV, podaje nazwe rekordu, liste pol
+ * z przykladami oraz ile procent rekordow dane pole wypelnia -
+ * to ostatnie decyduje, czy pole nadaje sie na identyfikator.
+ */
+
+const arg = new Map<string, string>();
+for (const a of process.argv.slice(2)) {
+  const [k, v] = a.replace(/^--/, '').split('=');
+  arg.set(k, v ?? 'tak');
+}
+
+const adres = arg.get('adres') ?? '';
+const ileBajtow = Number(arg.get('bajty') ?? 2_000_000);
+const ileRekordow = Number(arg.get('rekordy') ?? 3);
+
+if (!adres) {
+  console.error('Podaj --adres="https://..."');
+  process.exit(2);
+}
+
+/** Kodowanie z deklaracji XML - nie wszystkie feedy sa w UTF-8. */
+function rozpoznajKodowanie(bajty: Uint8Array): string {
+  const poczatek = new TextDecoder('latin1').decode(bajty.slice(0, 300));
+  const m = poczatek.match(/encoding\s*=\s*["']([\w-]+)["']/i);
+  if (!m) return 'utf-8';
+  try {
+    new TextDecoder(m[1].toLowerCase());
+    return m[1].toLowerCase();
+  } catch {
+    return 'utf-8';
+  }
+}
+
+function skroc(s: string, ile = 72): string {
+  const t = s.replace(/\s+/g, ' ').trim();
+  return t.length > ile ? t.slice(0, ile - 1) + '…' : t;
+}
+
+async function poczatekPliku(): Promise<{ tekst: string; bajtow: number; typ: string }> {
+  const sterownik = new AbortController();
+  const odp = await fetch(adres, {
+    signal: sterownik.signal,
+    headers: { 'User-Agent': 'LowcaKsiazek/2.0 (+https://lowcaksiazek.pl)' },
+  });
+
+  if (!odp.ok) {
+    throw new Error(`serwer odpowiedzial ${odp.status} ${odp.statusText}`);
+  }
+  console.log('Typ zawartosci:', odp.headers.get('content-type') ?? '(nie podano)');
+  const dlugosc = odp.headers.get('content-length');
+  if (dlugosc) {
+    console.log('Rozmiar pliku  :', (Number(dlugosc) / 1_048_576).toFixed(1), 'MB');
+  }
+  if (!odp.body) throw new Error('pusta odpowiedz');
+
+  const kawalki: Uint8Array[] = [];
+  let razem = 0;
+  for await (const kawalek of odp.body as unknown as AsyncIterable<Uint8Array>) {
+    kawalki.push(kawalek);
+    razem += kawalek.length;
+    if (razem >= ileBajtow) break;
+  }
+  // Nie pobieramy reszty - interesuje nas sam ksztalt.
+  sterownik.abort();
+
+  const bajty = new Uint8Array(razem);
+  let poz = 0;
+  for (const k of kawalki) {
+    bajty.set(k, poz);
+    poz += k.length;
+  }
+
+  const kodowanie = rozpoznajKodowanie(bajty);
+  const tekst = new TextDecoder(kodowanie).decode(bajty);
+  console.log('Kodowanie      :', kodowanie);
+
+  const pierwszy = tekst.trimStart()[0] ?? '';
+  const typ = pierwszy === '<' ? 'xml' : pierwszy === '{' || pierwszy === '[' ? 'json' : 'csv';
+  return { tekst, bajtow: razem, typ };
+}
+
+/** Znacznik powtarzajacy sie najczesciej to prawie na pewno rekord. */
+function zgadnijRekord(tekst: string): string | null {
+  const ile = new Map<string, number>();
+  for (const m of tekst.matchAll(/<\/([A-Za-z_][\w.-]*)>/g)) {
+    ile.set(m[1], (ile.get(m[1]) ?? 0) + 1);
+  }
+  const posortowane = [...ile.entries()].sort((a, b) => b[1] - a[1]);
+  // Rekord musi wystapic kilka razy i zawierac inne znaczniki w srodku.
+  for (const [nazwa, n] of posortowane) {
+    if (n < 3) continue;
+    const blok = tekst.match(new RegExp(`<${nazwa}[\\s>][\\s\\S]*?</${nazwa}>`));
+    if (blok && /<[A-Za-z]/.test(blok[0].slice(nazwa.length + 2))) return nazwa;
+  }
+  return posortowane[0]?.[0] ?? null;
+}
+
+function opiszXml(tekst: string) {
+  const korzen = tekst.match(/<([A-Za-z_][\w.-]*)[\s>]/);
+  console.log('Element glowny :', korzen ? korzen[1] : '(nie rozpoznano)');
+
+  const nazwaRekordu = arg.get('rekord') ?? zgadnijRekord(tekst);
+  if (!nazwaRekordu) {
+    console.log('Nie rozpoznalem elementu rekordu. Podaj --rekord=NAZWA.');
+    return;
+  }
+  console.log('Element rekordu:', nazwaRekordu);
+
+  const bloki = [...tekst.matchAll(
+    new RegExp(`<${nazwaRekordu}[\\s>][\\s\\S]*?</${nazwaRekordu}>`, 'g')
+  )].map((m) => m[0]);
+
+  console.log('Rekordow w probce:', bloki.length);
+  console.log('');
+
+  // Pokrycie pol: ile procent rekordow w ogole je wypelnia. Pole
+  // obecne w 40% rekordow nie nadaje sie na identyfikator, nawet
+  // jesli w pierwszym rekordzie wyglada obiecujaco.
+  const pokrycie = new Map<string, { ile: number; przyklad: string }>();
+  for (const blok of bloki) {
+    const widziane = new Set<string>();
+    for (const m of blok.matchAll(/<([A-Za-z_][\w.-]*)([^>]*)>([\s\S]*?)<\/\1>/g)) {
+      const nazwa = m[1];
+      const tresc = m[3].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
+      if (nazwa === nazwaRekordu || widziane.has(nazwa)) continue;
+      widziane.add(nazwa);
+      const w = pokrycie.get(nazwa);
+      if (w) w.ile++;
+      else pokrycie.set(nazwa, { ile: 1, przyklad: tresc });
+    }
+    // Atrybuty w stylu <attribute name="ISBN">wartosc</attribute>
+    for (const m of blok.matchAll(/<(\w+)\s+name=["']([^"']+)["'][^>]*>([\s\S]*?)<\/\1>/g)) {
+      const nazwa = `${m[1]}[${m[2]}]`;
+      const tresc = m[3].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
+      if (widziane.has(nazwa)) continue;
+      widziane.add(nazwa);
+      const w = pokrycie.get(nazwa);
+      if (w) w.ile++;
+      else pokrycie.set(nazwa, { ile: 1, przyklad: tresc });
+    }
+  }
+
+  console.log('POLA'.padEnd(34) + 'POKRYCIE'.padEnd(10) + 'PRZYKLAD');
+  console.log('-'.repeat(118));
+  for (const [nazwa, w] of [...pokrycie.entries()].sort((a, b) => b[1].ile - a[1].ile)) {
+    const proc = Math.round((w.ile / Math.max(1, bloki.length)) * 100);
+    console.log(nazwa.padEnd(34) + `${proc}%`.padEnd(10) + skroc(w.przyklad));
+  }
+
+  console.log('');
+  console.log(`PIERWSZE ${ileRekordow} REKORDOW W CALOSCI`);
+  console.log('-'.repeat(118));
+  for (const blok of bloki.slice(0, ileRekordow)) {
+    console.log(blok.length > 3000 ? blok.slice(0, 3000) + '\n…(obciete)' : blok);
+    console.log('-'.repeat(118));
+  }
+}
+
+function opiszInne(tekst: string, typ: string) {
+  console.log('Format         :', typ.toUpperCase());
+  console.log('');
+  console.log('POCZATEK PLIKU');
+  console.log('-'.repeat(118));
+  console.log(tekst.slice(0, 4000));
+}
+
+async function main() {
+  console.log('STRUKTURA FEEDU');
+  console.log('Adres          :', adres);
+  console.log('-'.repeat(118));
+
+  const { tekst, bajtow, typ } = await poczatekPliku();
+  console.log('Pobrano        :', (bajtow / 1024).toFixed(0), 'kB poczatku pliku');
+  console.log('');
+
+  if (typ === 'xml') opiszXml(tekst);
+  else opiszInne(tekst, typ);
+}
+
+main().catch((e) => {
+  console.error('BLAD:', e instanceof Error ? e.message : e);
+  process.exit(1);
+});

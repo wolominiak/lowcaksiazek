@@ -1,0 +1,41 @@
+# Rozpoznanie struktury nieznanego feedu - uruchamiane recznie.
+#
+# NIC NIE ZAPISUJE. Pobiera sam poczatek pliku i wypisuje nazwy pol
+# wraz z pokryciem, zeby dalo sie napisac mapowanie bez zgadywania.
+
+name: Struktura feedu
+
+on:
+  workflow_dispatch:
+    inputs:
+      adres:
+        description: 'Adres feedu (pelny URL)'
+        required: true
+      rekord:
+        description: 'Nazwa elementu rekordu, gdy rozpoznanie zawiedzie (np. item, offer, o)'
+        required: false
+        default: ''
+      bajty:
+        description: 'Ile bajtow poczatku pobrac'
+        required: false
+        default: '2000000'
+
+jobs:
+  struktura:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalacja
+        run: npm ci
+      - name: Struktura
+        run: |
+          if [ -n "${{ inputs.rekord }}" ]; then
+            npm run feed:struktura -- --adres="${{ inputs.adres }}" --rekord="${{ inputs.rekord }}" --bajty=${{ inputs.bajty }}
+          else
+            npm run feed:struktura -- --adres="${{ inputs.adres }}" --bajty=${{ inputs.bajty }}
+          fi
