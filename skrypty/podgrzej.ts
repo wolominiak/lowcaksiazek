@@ -53,14 +53,37 @@ async function main() {
   console.log(probny ? 'TRYB PROBNY - nic nie zapisuje' : 'Zapis wlaczony');
   console.log('-'.repeat(70));
 
-  const { data, error } = await baza.rpc('kandydaci_do_odswiezenia', { p_ile: 5000 });
-  if (error) {
-    console.error('BLAD POBRANIA LISTY:', error.message);
-    process.exit(1);
+  /*
+   * LISTA DOCIAGANA PORCJAMI, NIE RAZ NA POCZATKU.
+   *
+   * Pierwsza wersja prosila o 5000 pozycji jednym zapytaniem. PostgREST
+   * ma ustawiony limit 1000 wierszy na odpowiedz i obciecie nie jest
+   * dla niego bledem, wiec przebieg dostawal 1000, wypisywal
+   * "Do odswiezenia: 1000" i konczyl sie przed czasem - wygladajac na
+   * skonczony. Przy budzecie 50 minut i tempie 1,5/s miejsca jest na
+   * ponad cztery razy tyle, czyli tracilismy wiekszosc kazdej nocy.
+   * Katalog 201 tys. pozycji przy 1000 na noc to pol roku.
+   *
+   * Dociaganie kolejnej porcji dziala, bo lista jest liczona na biezaco:
+   * odpytana pozycja dostaje api_sprawdzone i wypada z kolejki. Jesli
+   * jednak ta sama pozycja wraca (API nie odpowiedzialo w ogole),
+   * pilnuje tego zbior widzianych - bez niego przebieg krecilby sie
+   * w kolko po tych samych tytulach.
+   */
+  const PORCJA = 1000;
+  const widziane = new Set<number>();
+
+  async function porcja(): Promise<Pozycja[]> {
+    const { data, error } = await baza.rpc('kandydaci_do_odswiezenia', { p_ile: PORCJA });
+    if (error) {
+      console.error('BLAD POBRANIA LISTY:', error.message);
+      process.exit(1);
+    }
+    return ((data ?? []) as Pozycja[]).filter((k) => !widziane.has(k.id));
   }
 
-  const lista = (data ?? []) as Pozycja[];
-  console.log(`Do odswiezenia: ${lista.length} pozycji\n`);
+  let lista = await porcja();
+  console.log(`Do odswiezenia w pierwszej porcji: ${lista.length} pozycji\n`);
 
   if (probny) {
     for (const k of lista.slice(0, 20)) {
@@ -76,40 +99,57 @@ async function main() {
   let zrobione = 0;
   let zOfertami = 0;
   let dopisanych = 0;
+  let porcji = 1;
+  let budzetWyczerpany = false;
 
-  for (const k of lista) {
-    if (Date.now() > koniec) {
-      console.log('\nBudzet czasu wyczerpany - konczę.');
-      break;
-    }
+  while (lista.length > 0 && !budzetWyczerpany) {
+    for (const k of lista) {
+      if (Date.now() > koniec) {
+        console.log('\nBudzet czasu wyczerpany - konczę.');
+        budzetWyczerpany = true;
+        break;
+      }
 
-    const start = Date.now();
-    const ile = await dociagnijOferty(
-      {
-        id: k.id, isbn: k.isbn, tytul: k.tytul, autor: k.autor_tekst,
-        bbOid: k.bb_oid, apiSprawdzone: k.api_sprawdzone, klikniete: k.klikniete,
-      },
-      true // na zadanie: przebieg nocny dziala takze przy wylaczonym dociaganiu
-    );
-
-    zrobione++;
-    if (ile > 0) { zOfertami++; dopisanych += ile; }
-
-    if (zrobione % 100 === 0) {
-      const minutyZostalo = Math.max(0, Math.round((koniec - Date.now()) / 60000));
-      console.log(
-        `  ${zrobione}/${lista.length}  z ofertami: ${zOfertami}  ` +
-        `dopisanych: ${dopisanych}  zostalo ${minutyZostalo} min`
+      widziane.add(k.id);
+      const start = Date.now();
+      const ile = await dociagnijOferty(
+        {
+          id: k.id, isbn: k.isbn, tytul: k.tytul, autor: k.autor_tekst,
+          bbOid: k.bb_oid, apiSprawdzone: k.api_sprawdzone, klikniete: k.klikniete,
+        },
+        true // na zadanie: przebieg nocny dziala takze przy wylaczonym dociaganiu
       );
+
+      zrobione++;
+      if (ile > 0) { zOfertami++; dopisanych += ile; }
+
+      if (zrobione % 100 === 0) {
+        const minutyZostalo = Math.max(0, Math.round((koniec - Date.now()) / 60000));
+        console.log(
+          `  ${zrobione} odpytanych  z ofertami: ${zOfertami}  ` +
+          `dopisanych: ${dopisanych}  zostalo ${minutyZostalo} min`
+        );
+      }
+
+      // Odstep liczony od POCZATKU zapytania: gdy API odpowiada wolno,
+      // nie dokladamy do tego jeszcze pelnej przerwy.
+      const uplynelo = Date.now() - start;
+      if (uplynelo < odstepMs) await czekaj(odstepMs - uplynelo);
     }
 
-    // Odstep liczony od POCZATKU zapytania: gdy API odpowiada wolno,
-    // nie dokladamy do tego jeszcze pelnej przerwy.
-    const uplynelo = Date.now() - start;
-    if (uplynelo < odstepMs) await czekaj(odstepMs - uplynelo);
+    if (budzetWyczerpany) break;
+
+    lista = await porcja();
+    if (lista.length > 0) {
+      porcji++;
+      console.log(`  porcja ${porcji}: ${lista.length} nowych pozycji w kolejce`);
+    } else {
+      console.log('\nKolejka pusta - caly katalog odswiezony.');
+    }
   }
 
   console.log('-'.repeat(70));
+  console.log(`Porcji       : ${porcji}`);
   console.log(`Odpytanych   : ${zrobione}`);
   console.log(`Z ofertami   : ${zOfertami}`);
   console.log(`Dopisanych   : ${dopisanych}`);
