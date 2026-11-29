@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "feed": "tsx skrypty/feed.ts",
-    "feed:test": "tsx skrypty/feed-test.ts"
+    "feed:test": "tsx skrypty/feed-test.ts",
+    "import": "tsx skrypty/import.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

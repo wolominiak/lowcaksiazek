@@ -1,0 +1,60 @@
+# Import feedu ksiegarni do katalogu.
+#
+# Uruchamiany recznie z zakladki Actions. Domyslnie w trybie PROBNYM -
+# zeby zapisac, trzeba swiadomie odznaczyc pole "probny".
+#
+# Wymaga sekretu SUPABASE_KLUCZ_SERWEROWY (Settings -> Secrets and
+# variables -> Actions). Klucz omija RLS, wiec nie moze trafic nigdzie
+# poza srodowisko uruchomieniowe.
+
+name: Import feedu
+
+on:
+  workflow_dispatch:
+    inputs:
+      zrodlo:
+        description: 'Klucz zrodla, np. publio'
+        required: true
+      limit:
+        description: 'Maksymalna liczba rekordow (0 = caly feed)'
+        required: false
+        default: '1000'
+      probny:
+        description: 'Tryb probny - nic nie zapisuje'
+        type: boolean
+        required: false
+        default: true
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalacja
+        run: npm ci
+
+      - name: Testy parsera
+        run: npm run feed:test
+
+      - name: Import
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ijdsmjsnnydmzpqgpfen.supabase.co
+          SUPABASE_KLUCZ_SERWEROWY: ${{ secrets.SUPABASE_KLUCZ_SERWEROWY }}
+        run: |
+          FLAGI="--zrodlo=${{ inputs.zrodlo }}"
+          if [ "${{ inputs.limit }}" != "0" ]; then
+            FLAGI="$FLAGI --limit=${{ inputs.limit }}"
+          fi
+          if [ "${{ inputs.probny }}" = "true" ]; then
+            FLAGI="$FLAGI --probny"
+          fi
+          echo "npm run import -- $FLAGI"
+          npm run import -- $FLAGI

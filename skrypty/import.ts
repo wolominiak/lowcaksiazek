@@ -1,0 +1,194 @@
+/**
+ * IMPORT FEEDU DO KATALOGU
+ *
+ *   npx tsx skrypty/import.ts --zrodlo=publio --limit=1000
+ *   npx tsx skrypty/import.ts --zrodlo=publio --probny
+ *
+ * Przebieg:
+ *   1. pobranie i parsowanie feedu strumieniowo
+ *   2. zapis do tabeli przejsciowej import_oferty, partiami
+ *   3. jedno wywolanie scal_import(zrodlo), ktore laczy wszystko
+ *      z katalogiem w jednej transakcji
+ *
+ * --probny parsuje i liczy, ale NIE zapisuje nic.
+ *
+ * Wymaga zmiennych: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_KLUCZ_SERWEROWY.
+ * Klucz serwerowy omija RLS, wiec nie ma prawa trafic do przegladarki.
+ */
+
+import { createClient } from '@supabase/supabase-js';
+import { REJESTR, zRekordu, type Oferta } from '../lib/feedy';
+import { czytajRekordy } from '../lib/feed-czytnik';
+
+const arg = new Map<string, string>();
+for (const a of process.argv.slice(2)) {
+  const [k, v] = a.replace(/^--/, '').split('=');
+  arg.set(k, v ?? '1');
+}
+
+const PROBNY = arg.has('probny');
+const ZRODLO = arg.get('zrodlo') ?? '';
+const LIMIT = Number(arg.get('limit') ?? 0) || Infinity;
+const PARTIA = Number(arg.get('partia') ?? 500);
+const WYMUS = arg.has('wymus');
+
+function sekundy(od: number): string {
+  return ((Date.now() - od) / 1000).toFixed(1) + ' s';
+}
+
+async function main() {
+  const f = REJESTR[ZRODLO];
+  if (!f) {
+    console.error(`Nieznane zrodlo: "${ZRODLO}"`);
+    console.error('Lista: npx tsx skrypty/feed.ts --lista');
+    process.exit(1);
+  }
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const klucz = process.env.SUPABASE_KLUCZ_SERWEROWY;
+
+  if (!PROBNY && (!url || !klucz)) {
+    console.error('Brak NEXT_PUBLIC_SUPABASE_URL albo SUPABASE_KLUCZ_SERWEROWY.');
+    console.error('W GitHubie: Settings -> Secrets and variables -> Actions.');
+    process.exit(1);
+  }
+
+  const baza = PROBNY
+    ? null
+    : createClient(url!, klucz!, { auth: { persistSession: false } });
+
+  console.log('='.repeat(70));
+  console.log(`IMPORT: ${ZRODLO}  (${f.sklep})`);
+  console.log(f.url);
+  console.log(PROBNY ? 'TRYB PROBNY - nic nie zostanie zapisane' : 'TRYB ZAPISU');
+  if (LIMIT !== Infinity) console.log(`Limit rekordow: ${LIMIT}`);
+  console.log('='.repeat(70));
+
+  /* ---------- zabezpieczenie przed wyczyszczeniem katalogu ---------- */
+  let ofertPrzed = 0;
+  if (baza) {
+    const { count } = await baza
+      .from('oferty')
+      .select('id', { count: 'exact', head: true })
+      .eq('zrodlo', ZRODLO);
+    ofertPrzed = count ?? 0;
+    console.log(`Ofert z tego zrodla w katalogu: ${ofertPrzed}`);
+
+    // Zaczynamy od czystej tabeli przejsciowej, zeby resztki
+    // po przerwanym imporcie nie wmieszaly sie w ten przebieg.
+    await baza.from('import_oferty').delete().eq('zrodlo', ZRODLO);
+  }
+
+  /* ---------- pobranie i parsowanie ---------- */
+  const start = Date.now();
+  const odp = await fetch(f.url, {
+    headers: { 'User-Agent': 'LowcaKsiazek/2.0 (+https://lowcaksiazek.pl)' },
+    signal: AbortSignal.timeout(600_000),
+  });
+
+  if (!odp.ok || !odp.body) {
+    console.error(`BLAD POBIERANIA: HTTP ${odp.status}`);
+    process.exit(1);
+  }
+
+  const stat = { przejrzanych: 0, ofert: 0, po_isbn: 0, po_tytule: 0, bez_ceny: 0, bez_identyfikacji: 0 };
+  let bufor: Record<string, unknown>[] = [];
+  let zapisanych = 0;
+
+  async function oproznij() {
+    if (!baza || bufor.length === 0) return;
+    const { error } = await baza.from('import_oferty').insert(bufor);
+    if (error) {
+      console.error('BLAD ZAPISU DO TABELI PRZEJSCIOWEJ:', error.message);
+      process.exit(1);
+    }
+    zapisanych += bufor.length;
+    if (zapisanych % 5000 === 0) {
+      console.log(`  zapisano ${zapisanych}... (${sekundy(start)})`);
+    }
+    bufor = [];
+  }
+
+  for await (const rekord of czytajRekordy(odp.body, f.rekord ?? 'o')) {
+    if (stat.przejrzanych >= LIMIT) break;
+    stat.przejrzanych++;
+
+    const { oferta, powod } = zRekordu(rekord, f, ZRODLO);
+    if (!oferta) {
+      if (powod) stat[powod]++;
+      continue;
+    }
+
+    stat.ofert++;
+    if (oferta.sposob === 'isbn') stat.po_isbn++;
+    else stat.po_tytule++;
+
+    bufor.push(doWiersza(oferta, ZRODLO));
+    if (bufor.length >= PARTIA) await oproznij();
+  }
+  await oproznij();
+
+  console.log();
+  console.log(`przejrzanych rekordow : ${stat.przejrzanych}`);
+  console.log(`ofert poprawnych      : ${stat.ofert}`);
+  console.log(`  - po numerze        : ${stat.po_isbn}`);
+  console.log(`  - po tytule i autorze: ${stat.po_tytule}`);
+  console.log(`odrzucone bez ceny    : ${stat.bez_ceny}`);
+  console.log(`odrzucone bez danych  : ${stat.bez_identyfikacji}`);
+  console.log(`czas pobierania       : ${sekundy(start)}`);
+
+  if (PROBNY) {
+    console.log('\nTryb probny - nic nie zapisano.');
+    return;
+  }
+
+  /* ---------- zabezpieczenie ---------- */
+  if (ofertPrzed > 100 && stat.ofert < ofertPrzed * 0.5 && !WYMUS) {
+    console.error();
+    console.error('>>> PRZERWANE DLA BEZPIECZENSTWA');
+    console.error(`>>> W katalogu bylo ${ofertPrzed} ofert z tego zrodla,`);
+    console.error(`>>> a feed przyniosl tylko ${stat.ofert}. To wyglada`);
+    console.error('>>> na uciety albo zepsuty plik, a nie na wyprzedaz.');
+    console.error('>>> Scalenie wygasiloby polowe ofert tej ksiegarni.');
+    console.error('>>> Jesli to jednak prawda, powtorz z --wymus');
+    await baza!.from('import_oferty').delete().eq('zrodlo', ZRODLO);
+    process.exit(2);
+  }
+
+  /* ---------- scalanie ---------- */
+  console.log('\n--- SCALANIE Z KATALOGIEM ---');
+  const startScal = Date.now();
+  const { data, error } = await baza!.rpc('scal_import', { p_zrodlo: ZRODLO });
+
+  if (error) {
+    console.error('BLAD SCALANIA:', error.message);
+    process.exit(1);
+  }
+
+  for (const w of (data ?? []) as { etap: string; ile: number }[]) {
+    console.log(`  ${w.etap.padEnd(34)} ${String(w.ile).padStart(8)}`);
+  }
+  console.log(`\nscalanie: ${sekundy(startScal)}, calosc: ${sekundy(start)}`);
+}
+
+function doWiersza(o: Oferta, zrodlo: string): Record<string, unknown> {
+  return {
+    zrodlo,
+    sklep: o.sklep,
+    isbn: o.isbn,
+    zewn_id: o.zewnId,
+    format: o.format,
+    cena: o.cena,
+    cena_katalogowa: o.cenaKatalogowa,
+    url: o.url,
+    tytul: o.tytul,
+    autor: o.autor,
+    okladka: o.okladka,
+    sposob: o.sposob,
+  };
+}
+
+main().catch((e) => {
+  console.error('BLAD:', e instanceof Error ? e.message : String(e));
+  process.exit(1);
+});
