@@ -20,6 +20,10 @@ on:
         description: 'Ile przykladowych ofert pokazac'
         required: false
         default: '10'
+      odrzucone:
+        description: 'Ile odrzuconych rekordow rozebrac na pola (0 = nie pokazuj)'
+        required: false
+        default: '0'
 
 jobs:
   podglad:
@@ -43,7 +47,7 @@ jobs:
       - name: Podglad feedu
         run: |
           if [ -z "${{ inputs.zrodlo }}" ]; then
-            npm run feed -- --wszystkie --ile=${{ inputs.ile }}
+            npm run feed -- --wszystkie --ile=${{ inputs.ile }} --odrzucone=${{ inputs.odrzucone }}
           else
-            npm run feed -- --zrodlo=${{ inputs.zrodlo }} --ile=${{ inputs.ile }}
+            npm run feed -- --zrodlo=${{ inputs.zrodlo }} --ile=${{ inputs.ile }} --odrzucone=${{ inputs.odrzucone }}
           fi

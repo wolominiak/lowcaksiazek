@@ -29,9 +29,18 @@ export type Feed = {
   format: Format | 'auto';
   /** Nazwa znacznika pojedynczej oferty. Domyslnie "o". */
   rekord?: string;
-  /** Gdzie szukac: 'pole:NAZWA' | 'atrybut:NAZWA' | 'znacznik:NAZWA' | 'tag:NAZWA' | 'brak' */
-  isbn: string;
-  autor: string;
+  /**
+   * Gdzie szukac: 'pole:NAZWA' | 'atrybut:NAZWA' | 'znacznik:NAZWA'
+   * | 'tag:NAZWA' | 'brak'.
+   *
+   * Moze byc LISTA - wtedy sprawdzamy po kolei i bierzemy pierwsza
+   * niepusta wartosc. Feedy bywaja niejednorodne same w sobie:
+   * Woblink w jednym pliku miesza <authors> z <a name="Autor">,
+   * a feedy ze statiki.pl czesc rekordow opisuja EAN-em zamiast
+   * ISBN-em. Bez listy tracilismy od 30 do 68 procent rekordow.
+   */
+  isbn: string | string[];
+  autor: string | string[];
   cena?: string;
   tytul?: string;
   urlProduktu?: string;
@@ -44,35 +53,35 @@ export const REJESTR: Record<string, Feed> = {
     url: 'https://woblink.com/ads4books.xml',
     sklep: 'Woblink.com',
     format: 'ebook',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   'woblink-audiobook': {
     url: 'https://woblink.com/generic_audiobook.xml',
     sklep: 'Woblink.com',
     format: 'audiobook',
-    isbn: 'pole:ISBN',
-    autor: 'tag:authors',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
+    autor: ['tag:authors', 'pole:Autor', 'znacznik:authors'],
   },
   'woblink-ksiazka': {
     url: 'https://woblink.com/generic_book.xml',
     sklep: 'Woblink.com',
     format: 'papier',
-    isbn: 'pole:ISBN',
-    autor: 'tag:authors',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
+    autor: ['tag:authors', 'pole:Autor', 'znacznik:authors'],
   },
   taniaksiazka: {
     url: 'https://cf-tk.statiki.pl/images/integracje/ads4books.xml',
     sklep: 'TaniaKsiazka.pl',
     format: 'auto',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   'swiatksiazki-ksiazka': {
     url: 'https://www.swiatksiazki.pl/media/sample/a732b918/bb/bb-ksiazka.xml',
     sklep: 'swiatksiazki.pl',
     format: 'papier',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     // Ten feed NIE zawiera autora - pole "Producent" to wydawnictwo.
     // Autora dobieramy po ISBN-ie z innych zrodel.
     autor: 'brak',
@@ -81,35 +90,35 @@ export const REJESTR: Record<string, Feed> = {
     url: 'https://www.swiatksiazki.pl/media/sample/a732b918/bb/bb-ebook.xml',
     sklep: 'swiatksiazki.pl',
     format: 'ebook',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'brak',
   },
   dadada: {
     url: 'https://dadada.pl/BuyBox/products-vpbtzF9S.xml',
     sklep: 'dadada.pl',
     format: 'auto',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   'ebookpoint-ebook': {
     url: 'https://ebookpoint.pl/plugins/new/xml/external/imbiria_ebook_ebookpoint.xml',
     sklep: 'Ebookpoint.pl',
     format: 'ebook',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   'ebookpoint-audiobook': {
     url: 'https://ebookpoint.pl/plugins/new/xml/external/imbiria_mp3_ebookpoint.xml',
     sklep: 'Ebookpoint.pl',
     format: 'audiobook',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   'ebookpoint-ksiazka': {
     url: 'https://ebookpoint.pl/plugins/new/xml/external/imbiria_druk_ebookpoint.xml',
     sklep: 'Ebookpoint.pl',
     format: 'papier',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   // Mimo nazwy "ceneo" struktura jest taka sama jak w feedach BUY.BOX.
@@ -117,14 +126,14 @@ export const REJESTR: Record<string, Feed> = {
     url: 'https://virtualo.pl/data/ceneo_ebooks.xml',
     sklep: 'Virtualo',
     format: 'ebook',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   'virtualo-audiobook': {
     url: 'https://virtualo.pl/data/ceneo_audio.xml',
     sklep: 'Virtualo',
     format: 'audiobook',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   // Ten sam dostawca co TaniaKsiazka (statiki.pl) i ten sam format.
@@ -133,7 +142,7 @@ export const REJESTR: Record<string, Feed> = {
     url: 'https://cf-gd.statiki.pl/images/integracje/ads4books.xml',
     sklep: 'Gandalf.com.pl',
     format: 'auto',
-    isbn: 'pole:ISBN',
+    isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
   // Publio - INNY STANDARD. Rekord to <product>, a wszystkie wartosci
@@ -143,7 +152,7 @@ export const REJESTR: Record<string, Feed> = {
     sklep: 'Publio.pl',
     format: 'auto',
     rekord: 'product',
-    isbn: 'znacznik:isbns',
+    isbn: ['znacznik:isbns', 'znacznik:ean'],
     autor: 'znacznik:authors',
     cena: 'znacznik:price',
     tytul: 'znacznik:title',
@@ -157,7 +166,7 @@ export const REJESTR: Record<string, Feed> = {
     format: 'audiobook',
     // UWAGA: Audioteka trzyma ISBN jako atrybut <o>, nie jako pole.
     // Bez tego wpisu caly sklep bylby po cichu pomijany.
-    isbn: 'atrybut:ISBN',
+    isbn: ['atrybut:ISBN', 'pole:ISBN', 'pole:EAN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
 };
@@ -226,7 +235,20 @@ export function zbierzPola(o: Wezel): Record<string, string> {
 }
 
 /** Wyciaga wartosc wedlug opisu: 'pole:X' | 'atrybut:X' | 'znacznik:X' | 'tag:X' | 'brak' */
-export function wezWedlug(o: Wezel, pola: Record<string, string>, gdzie?: string): string {
+export function wezWedlug(
+  o: Wezel,
+  pola: Record<string, string>,
+  gdzie?: string | string[]
+): string {
+  // Lista miejsc: pierwsza niepusta wygrywa.
+  if (Array.isArray(gdzie)) {
+    for (const jedno of gdzie) {
+      const wartosc = wezWedlug(o, pola, jedno);
+      if (wartosc) return wartosc;
+    }
+    return '';
+  }
+
   if (!gdzie || gdzie === 'brak') return '';
 
   const rozdzial = gdzie.indexOf(':');
@@ -287,9 +309,61 @@ export function rozpoznajFormat(url: string, kategoria: string, pola: Record<str
  *
  * Nawiasow NIE ruszamy: prawie zawsze niosa numer tomu albo nazwe serii.
  */
+const ENCJE: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  ndash: '-', mdash: '-', hellip: '…', laquo: '«', raquo: '»',
+  bdquo: '„', rdquo: '”', ldquo: '“', sbquo: '‚', rsquo: '’', lsquo: '‘',
+  oacute: 'ó', Oacute: 'Ó', eacute: 'é', deg: '°', middot: '·',
+  szlig: 'ß', auml: 'ä', ouml: 'ö', uuml: 'ü', copy: '©', reg: '®',
+};
+
+/**
+ * Odkodowanie encji HTML - DRUGI przebieg, po parserze XML.
+ *
+ * Czesc feedow koduje encje podwojnie: w zrodle siedzi "&amp;amp;",
+ * wiec parser XML oddaje "&amp;", a uzytkownik widzi na stronie
+ * "trek&amp;travel" zamiast "trek&travel". To samo z myslnikami:
+ * "Zen &#8211; jak dobrze" zamiast "Zen - jak dobrze".
+ *
+ * Stara wersja robila to przez html_entity_decode. Powtarzamy
+ * przebieg do trzech razy, bo zdarza sie potrojne kodowanie.
+ */
+export function odkodujEncje(tekst: string): string {
+  let t = tekst ?? '';
+  for (let i = 0; i < 3; i++) {
+    if (!t.includes('&')) break;
+    const przed = t;
+    t = t
+      .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+      .replace(/&([a-z]+);/gi, (calosc, nazwa) => ENCJE[nazwa] ?? calosc);
+    if (t === przed) break;
+  }
+
+  /*
+   * Dlugie mysliniki na zwykly dywiz.
+   *
+   * Nie kosmetyka, tylko spojnosc: encja nazwana &ndash; dawala
+   * dywiz, a jej numeryczny odpowiednik &#8211; polpauze - to samo
+   * wejscie, dwa rozne wyjscia. Przy okazji caly serwis trzyma
+   * krotkie mysliniki, wiec tytuly z feedow nie odstaja.
+   */
+  return t.replace(/[\u2012\u2013\u2014\u2015]/g, '-');
+}
+
 export function oczyscTytul(tytul: string): string {
-  let t = (tytul ?? '').trim();
+  let t = odkodujEncje(tytul ?? '').trim();
   if (!t) return t;
+
+  /*
+   * Dopisek "(e-book)" na koncu tytulu - tak robi Swiat Ksiazki.
+   * Format mamy osobno, wiec w tytule jest zbedny, a psulby adresy
+   * stron i dopasowywanie do innych ksiegarn.
+   *
+   * WASKO: tylko ta konkretna postac na koncu. Nawiasow w srodku
+   * NIE ruszamy, bo prawie zawsze niosa numer tomu albo nazwe serii.
+   */
+  t = t.replace(/\s*\((?:e-?book|audiobook|mp3)\)\s*$/iu, '');
 
   // Dopisek Swiata Ksiazki. Wymagamy kreski ORAZ slowa "odbior" tuz za
   // nia - sama kreska to za malo, bo bywa czescia tytulu.
@@ -352,7 +426,7 @@ export function zRekordu(
     f.format === 'auto' ? rozpoznajFormat(url, `${kategoria} ${wskazowka}`, pola) : f.format;
 
   // Autorzy bywaja rozdzieleni kreska - bierzemy pierwszego.
-  const autorSurowy = wezWedlug(o, pola, f.autor);
+  const autorSurowy = odkodujEncje(wezWedlug(o, pola, f.autor));
   const autor = autorSurowy.split('|').map((x) => x.trim()).filter(Boolean)[0] ?? '';
 
   const tytul = oczyscTytul(

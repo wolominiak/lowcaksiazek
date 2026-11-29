@@ -4,6 +4,7 @@
  *   npx tsx skrypty/feed.ts --lista
  *   npx tsx skrypty/feed.ts --zrodlo=taniaksiazka --ile=10
  *   npx tsx skrypty/feed.ts --wszystkie --ile=3
+ *   npx tsx skrypty/feed.ts --zrodlo=audioteka --odrzucone=5
  *
  * DOMYSLNIE NIC NIE ZAPISUJE. Sluzy do sprawdzenia, czy feed odpowiada
  * i czy parser rozumie jego uklad, zanim cokolwiek trafi do katalogu.
@@ -14,8 +15,9 @@
  * po --ile rekordach, nie pobierajac reszty pliku.
  */
 
-import { REJESTR, zRekordu, type Oferta } from '../lib/feedy';
+import { REJESTR, zRekordu, zbierzPola, type Oferta, type Wezel } from '../lib/feedy';
 import { czytajRekordy } from '../lib/feed-czytnik';
+import { dziecko } from '../lib/feedy';
 
 const argumenty = new Map<string, string>();
 for (const a of process.argv.slice(2)) {
@@ -64,6 +66,8 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
 
   const stat = { przejrzanych: 0, ofert: 0, bez_isbn: 0, bez_ceny: 0 };
   const przyklady: Oferta[] = [];
+  const odrzucone: Wezel[] = [];
+  const ileOdrzuconych = Number(argumenty.get('odrzucone') ?? 0);
 
   for await (const rekord of czytajRekordy(odpowiedz.body, f.rekord ?? 'o')) {
     stat.przejrzanych++;
@@ -73,6 +77,9 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
       if (przyklady.length < ile) przyklady.push(oferta);
     } else if (powod) {
       stat[powod]++;
+      if (powod === 'bez_isbn' && odrzucone.length < ileOdrzuconych) {
+        odrzucone.push(rekord);
+      }
     }
     if (stat.przejrzanych >= ile * 5 && przyklady.length >= ile) break;
   }
@@ -102,6 +109,38 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
   console.log(`ofert poprawnych     : ${stat.ofert}`);
   console.log(`odrzuconych bez ISBN : ${stat.bez_isbn}`);
   console.log(`odrzuconych bez ceny : ${stat.bez_ceny}`);
+
+  /*
+   * Podglad odrzuconych.
+   *
+   * Gdy feed gubi polowe rekordow, nie zgadujemy, w ktorym polu
+   * siedzi numer - pokazujemy, jakie pola ten rekord W OGOLE ma.
+   * Wtedy poprawka mapowania jest faktem, a nie przypuszczeniem.
+   */
+  if (odrzucone.length > 0) {
+    console.log('\n--- ODRZUCONE BEZ ISBN: co te rekordy maja w srodku ---');
+    for (const [nr, rekord] of odrzucone.entries()) {
+      const pola = zbierzPola(rekord);
+      console.log(`\n[${nr + 1}] ${dziecko(rekord, 'name')?.tekst.slice(0, 60) ?? '(bez nazwy)'}`);
+      const atrybuty = Object.keys(rekord.atrybuty);
+      console.log('    atrybuty <o>  : ' + (atrybuty.join(', ') || '(brak)'));
+      const dzieci = [...new Set(rekord.dzieci.map((d) => d.nazwa))];
+      console.log('    znaczniki     : ' + (dzieci.join(', ') || '(brak)'));
+      const nazwyPol = Object.keys(pola);
+      console.log('    pola <a name> : ' + (nazwyPol.join(', ') || '(brak)'));
+      for (const nazwa of nazwyPol) {
+        if (/isbn|ean|kod|id|nr|numer|index|sku/i.test(nazwa)) {
+          console.log(`      -> ${nazwa} = "${pola[nazwa]}"`);
+        }
+      }
+      for (const nazwa of atrybuty) {
+        if (/isbn|ean|kod|id|nr|numer|index|sku/i.test(nazwa)) {
+          console.log(`      -> atrybut ${nazwa} = "${rekord.atrybuty[nazwa]}"`);
+        }
+      }
+    }
+    console.log();
+  }
 
   const bezTytulu = przyklady.filter((o) => !o.tytul).length;
   const bezAutora = przyklady.filter((o) => !o.autor).length;

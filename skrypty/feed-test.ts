@@ -103,6 +103,55 @@ const PRZYPADKI: Przypadek[] = [
     },
   },
   {
+    nazwa: 'EAN zamiast ISBN - feedy ze statiki.pl gubily tak 30-46% rekordow',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="https://taniaksiazka.pl/p/9" price="22.00">
+            <name>Rekord tylko z EAN-em</name>
+            <attrs><a name="EAN">9788324150465</a><a name="Autor">A B</a></attrs>
+          </o></offers>`,
+    oczekiwane: { isbn: '9788324150465', autor: 'A B' },
+  },
+  {
+    nazwa: 'Woblink: gdy brak <authors>, autor jest w <a name="Autor">',
+    klucz: 'woblink-ksiazka',
+    xml: `<offers><o url="u" price="60.40">
+            <name>Kucharze dyktatorów</name>
+            <attr><a name="ISBN">9788396823977</a></attr>
+            <a name="Autor">Witold Szabłowski</a>
+          </o></offers>`,
+    oczekiwane: { autor: 'Witold Szabłowski', isbn: '9788396823977' },
+  },
+  {
+    nazwa: 'Encje podwojnie zakodowane: &amp;amp; i &amp;#8211;',
+    klucz: 'ebookpoint-ksiazka',
+    xml: `<offers><o url="u" price="44.94">
+            <name>Norwegia. trek&amp;amp;travel &amp;amp;#8211; przewodnik</name>
+            <attrs><a name="ISBN">9788328932463</a><a name="Autor">S&amp;amp;#322;awomir Adamczak</a></attrs>
+          </o></offers>`,
+    oczekiwane: {
+      tytul: 'Norwegia. trek&travel - przewodnik',
+      autor: 'Sławomir Adamczak',
+    },
+  },
+  {
+    nazwa: 'Dopisek (e-book) na koncu tytulu jest usuwany',
+    klucz: 'swiatksiazki-ebook',
+    xml: `<offers><o url="u" price="18.00">
+            <name>Berek (e-book)</name>
+            <attrs><a name="ISBN">9788360000748</a></attrs>
+          </o></offers>`,
+    oczekiwane: { tytul: 'Berek' },
+  },
+  {
+    nazwa: 'Nawias w srodku tytulu zostaje - to numer tomu albo seria',
+    klucz: 'swiatksiazki-ebook',
+    xml: `<offers><o url="u" price="18.00">
+            <name>Opowiastki familijne (1) i dalszy ciag</name>
+            <attrs><a name="ISBN">9788375695502</a></attrs>
+          </o></offers>`,
+    oczekiwane: { tytul: 'Opowiastki familijne (1) i dalszy ciag' },
+  },
+  {
     nazwa: 'Format auto: mp3 wygrywa z kategoria zawierajaca "ebook"',
     klucz: 'dadada',
     xml: `<offers><o url="https://dadada.pl/p/7" price="19.99">
@@ -139,6 +188,55 @@ const ODRZUCENIA: Odrzucenie[] = [
     powod: 'bez_isbn',
   },
 ];
+
+/**
+ * Test kodowania. Ebookpoint podaje ISO-8859-2 i bez rozpoznania
+ * deklaracji kazdy polski znak zamienial sie w znak zastepczy.
+ */
+async function testKodowania(): Promise<void> {
+  const { czytajRekordy } = await import('../lib/feed-czytnik');
+
+  const xml =
+    `<?xml version="1.0" encoding="ISO-8859-2"?>` +
+    `<offers><o url="u" price="3.49"><name>Pięć pestek pomarańczy</name>` +
+    `<attrs><a name="ISBN">9788328879690</a><a name="Autor">Jerzy Warszyński</a></attrs>` +
+    `</o></offers>`;
+
+  // Kodujemy tresc faktycznie w ISO-8859-2, tak jak robi to Ebookpoint.
+  const bajty = Buffer.from(
+    xml.replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, (z) => {
+      const mapa: Record<string, number> = {
+        ą: 0xb1, ć: 0xe6, ę: 0xea, ł: 0xb3, ń: 0xf1,
+        ó: 0xf3, ś: 0xb6, ź: 0xbc, ż: 0xbf,
+        Ą: 0xa1, Ć: 0xc6, Ę: 0xca, Ł: 0xa3, Ń: 0xd1,
+        Ó: 0xd3, Ś: 0xa6, Ź: 0xac, Ż: 0xaf,
+      };
+      return String.fromCharCode(mapa[z]);
+    }),
+    'latin1'
+  );
+
+  async function* jeden() {
+    yield new Uint8Array(bajty);
+  }
+
+  const rekordy: unknown[] = [];
+  for await (const r of czytajRekordy(jeden(), 'o')) rekordy.push(r);
+
+  const { zRekordu } = await import('../lib/feedy');
+  const { oferta } = zRekordu(rekordy[0] as never, REJESTR['ebookpoint-ebook'], 'ebookpoint-ebook');
+
+  const ok = oferta?.tytul === 'Pięć pestek pomarańczy'
+    && oferta?.autor === 'Jerzy Warszyński';
+  if (!ok) {
+    bledow++;
+    console.log(`[BLAD] Kodowanie ISO-8859-2`);
+    console.log(`     tytul: ${JSON.stringify(oferta?.tytul)}`);
+    console.log(`     autor: ${JSON.stringify(oferta?.autor)}`);
+  } else {
+    console.log('[OK]   Kodowanie ISO-8859-2 odczytane poprawnie');
+  }
+}
 
 let bledow = 0;
 
@@ -187,6 +285,9 @@ async function main() {
     if (!ok) bledow++;
     console.log(`${ok ? '[OK]  ' : '[BLAD]'} ${p.nazwa}` + (ok ? '' : `  (dostalem: ${powod ?? 'oferte'})`));
   }
+
+  console.log();
+  await testKodowania();
 
   console.log('\n' + '='.repeat(62));
   console.log(bledow === 0 ? 'WSZYSTKIE PRZESZLY' : `BLEDOW: ${bledow}`);

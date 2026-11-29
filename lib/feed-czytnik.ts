@@ -9,12 +9,36 @@ import type { Wezel } from './feedy';
  * dla biezacego rekordu - po oddaniu go wywolujacemu drzewo jest
  * porzucane. Pamiec zajeta przez jeden rekord, nie przez caly plik.
  */
+/**
+ * Rozpoznanie kodowania z deklaracji XML.
+ *
+ * NIE wszystkie feedy sa w UTF-8. Ebookpoint podaje ISO-8859-2
+ * i bez tego kazdy polski znak zamienial sie w znak zastepczy:
+ * "Pi<?> pestek pomara<?>czy" zamiast "Piec pestek pomaranczy".
+ * Taki tekst trafilby do katalogu i do adresow stron.
+ */
+function rozpoznajKodowanie(pierwszeBajty: Uint8Array): string {
+  // Deklaracja jest w ASCII niezaleznie od kodowania reszty pliku.
+  const poczatek = new TextDecoder('latin1').decode(pierwszeBajty.slice(0, 200));
+  const m = poczatek.match(/encoding\s*=\s*["']([\w-]+)["']/i);
+  if (!m) return 'utf-8';
+
+  const nazwa = m[1].toLowerCase();
+  try {
+    new TextDecoder(nazwa);
+    return nazwa;
+  } catch {
+    console.error(`  nieznane kodowanie "${nazwa}", czytam jako UTF-8`);
+    return 'utf-8';
+  }
+}
+
 export async function* czytajRekordy(
   strumien: AsyncIterable<Uint8Array> | ReadableStream<Uint8Array>,
   nazwaRekordu: string
 ): AsyncGenerator<Wezel> {
   const parser = new SaxesParser({ fragment: false });
-  const dekoder = new TextDecoder();
+  let dekoder: TextDecoder | null = null;
 
   let stos: Wezel[] = [];
   let zebrane: Wezel[] = [];
@@ -68,6 +92,13 @@ export async function* czytajRekordy(
       : streamDoIteratora(strumien as ReadableStream<Uint8Array>);
 
   for await (const czesc of czesci) {
+    if (!dekoder) {
+      const kodowanie = rozpoznajKodowanie(czesc);
+      dekoder = new TextDecoder(kodowanie);
+      if (kodowanie !== 'utf-8') {
+        console.error(`  kodowanie feedu: ${kodowanie}`);
+      }
+    }
     parser.write(dekoder.decode(czesc, { stream: true }));
     if (zebrane.length) {
       for (const r of zebrane) yield r;
