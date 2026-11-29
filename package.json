@@ -9,7 +9,8 @@
     "feed": "tsx skrypty/feed.ts",
     "feed:test": "tsx skrypty/feed-test.ts",
     "import": "tsx skrypty/import.ts",
-    "buybox:test": "tsx skrypty/buybox-test.ts"
+    "buybox:test": "tsx skrypty/buybox-test.ts",
+    "buybox": "tsx skrypty/buybox.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",
