@@ -12,10 +12,12 @@ export async function GET() {
    * wierszy PostgREST obcina odpowiedz bez bledu. Litery zostaja po
    * tej stronie, bo jest ich kilkadziesiat i zaden limit im nie grozi.
    */
-  const [{ data: litery }, { data: autorzy, error: bladAutorow }] = await Promise.all([
-    baza.rpc('autorzy_litery'),
-    baza.rpc('mapa_autorzy_xml', { p_min_ksiazek: 2 }),
-  ]);
+  const [{ data: litery }, { data: autorzy, error: bladAutorow }, { data: spisy }] =
+    await Promise.all([
+      baza.rpc('autorzy_litery'),
+      baza.rpc('mapa_autorzy_xml', { p_min_ksiazek: 2 }),
+      baza.rpc('mapa_spisy_xml'),
+    ]);
 
   if (bladAutorow) {
     return new Response(`<!-- ${bladAutorow.message} -->`, {
@@ -33,11 +35,17 @@ export async function GET() {
   x += wpis('/nowosci', 'daily', '0.9');
   x += wpis('/zapowiedzi', 'daily', '0.7');
   x += wpis('/autorzy', 'weekly', '0.8');
+  x += wpis('/wydawnictwa', 'weekly', '0.7');
+  x += wpis('/kategorie', 'weekly', '0.8');
   x += wpis('/jak-to-dziala', 'monthly', '0.5');
 
   for (const l of (litery ?? []) as { litera: string }[]) {
     x += wpis(`/autorzy/${encodeURIComponent(l.litera.toLowerCase())}`, 'weekly', '0.6');
   }
+
+  // Wydawnictwa i gatunki - jeden wiersz z bazy, jak autorzy.
+  const spisyXml = (spisy as string | null) ?? '';
+  if (spisyXml) x += spisyXml + '\n';
 
   const wiersze = (autorzy as string | null) ?? '';
   if (wiersze) x += wiersze + '\n';

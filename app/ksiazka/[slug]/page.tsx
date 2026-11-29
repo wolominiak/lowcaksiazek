@@ -30,6 +30,8 @@ type KsiazkaPelna = {
   opis: string | null;
   isbn: string | null;
   rok: number | null;
+  wydawnictwa: { slug: string; nazwa: string } | null;
+  kategorie: { slug: string; nazwa: string } | null;
   cena_min: number | null;
   ofert: number;
   formaty: string[] | null;
@@ -57,6 +59,7 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
         'cena_min, ofert, formaty, indeksowalna, bb_oid, ceny_sprawdzone, api_sprawdzone, klikniete, ' +
+      'wydawnictwa(slug, nazwa), kategorie(slug, nazwa), ' +
       'ksiazka_autor(kolejnosc, autorzy(slug, nazwa)), ' +
         'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, logo_url, abonament))'
     )
@@ -353,6 +356,68 @@ export default async function StronaKsiazki({
               <p key={i}>{akapit}</p>
             ))}
           </div>
+        </section>
+      ) : null}
+
+      {/*
+        * SZCZEGOLY WYDANIA.
+        *
+        * Dwa zadania naraz. Czytelnikowi mowia, ktore to wydanie -
+        * przy ksiazce dostepnej w kilkunastu wersjach to realna
+        * informacja. Serwisowi daja odnosniki do stron wydawnictwa
+        * i gatunku, bez ktorych te strony sa wyspami: Google trafia
+        * na nie tylko przez mape, a nie przez tresc.
+        *
+        * Pokazujemy sekcje tylko wtedy, gdy mamy co w niej napisac.
+        */}
+      {k.wydawnictwa || k.kategorie || k.rok || k.isbn ? (
+        <section className="mt-12 max-w-[62ch]">
+          <h2
+            className="display border-b pb-3 text-sm font-semibold"
+            style={{ borderColor: 'var(--linia)' }}
+          >
+            Szczegóły wydania
+          </h2>
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+            {k.wydawnictwa ? (
+              <>
+                <dt style={{ color: 'var(--tekst-2)' }}>Wydawnictwo</dt>
+                <dd>
+                  <Link
+                    href={`/wydawnictwo/${k.wydawnictwa.slug}`}
+                    className="hover:underline underline-offset-4"
+                  >
+                    {k.wydawnictwa.nazwa}
+                  </Link>
+                </dd>
+              </>
+            ) : null}
+            {k.kategorie ? (
+              <>
+                <dt style={{ color: 'var(--tekst-2)' }}>Gatunek</dt>
+                <dd>
+                  <Link
+                    href={`/kategoria/${k.kategorie.slug}`}
+                    className="hover:underline underline-offset-4"
+                  >
+                    {k.kategorie.nazwa}
+                  </Link>
+                </dd>
+              </>
+            ) : null}
+            {k.rok ? (
+              <>
+                <dt style={{ color: 'var(--tekst-2)' }}>Rok wydania</dt>
+                <dd className="kwota">{k.rok}</dd>
+              </>
+            ) : null}
+            {k.isbn ? (
+              <>
+                <dt style={{ color: 'var(--tekst-2)' }}>ISBN</dt>
+                <dd className="kwota">{k.isbn}</dd>
+              </>
+            ) : null}
+          </dl>
         </section>
       ) : null}
     </article>

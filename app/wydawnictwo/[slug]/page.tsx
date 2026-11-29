@@ -1,0 +1,128 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { KartaKsiazki } from '@/components/KartaKsiazki';
+import { baza, type Ksiazka } from '@/lib/supabase';
+import { zl } from '@/lib/format';
+
+export const revalidate = 86400;
+
+const NA_STRONE = 60;
+
+type Wydawca = { slug: string; nazwa: string; ksiazek: number };
+
+async function wydawca(slug: string): Promise<Wydawca | null> {
+  const { data } = await baza
+    .from('wydawnictwa')
+    .select('slug, nazwa, ksiazek')
+    .eq('slug', slug)
+    .maybeSingle();
+  return (data as Wydawca | null) ?? null;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const w = await wydawca(slug);
+  if (!w) return { title: 'Nie znaleziono wydawnictwa', robots: { index: false, follow: true } };
+
+  return {
+    title: { absolute: `${w.nazwa} - książki i ceny | Łowca Książek` },
+    description:
+      `Książki wydawnictwa ${w.nazwa} z porównaniem cen w księgarniach. ` +
+      `Papier, ebook i audiobook - sprawdź, gdzie najtaniej.`,
+    alternates: { canonical: `/wydawnictwo/${w.slug}` },
+    // Pusta strona nie wchodzi do indeksu. Zaproszenie Google do
+    // zapowiedzi listy, ktorej jeszcze nie ma, konczy sie tym, ze
+    // trafia do indeksu wlasnie w tej wersji.
+    robots: { index: w.ksiazek > 0, follow: true },
+  };
+}
+
+export default async function StronaWydawnictwa({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ s?: string }>;
+}) {
+  const { slug } = await params;
+  const { s } = await searchParams;
+  const w = await wydawca(slug);
+  if (!w) notFound();
+
+  const nr = Math.max(1, Number(s) || 1);
+
+  const { data, error } = await baza.rpc('ksiazki_wydawnictwa', {
+    p_slug: slug,
+    p_limit: NA_STRONE,
+    p_od: (nr - 1) * NA_STRONE,
+  });
+  if (error) console.error('Wydawnictwo:', error.message);
+
+  const ksiazki = ((data ?? []) as Ksiazka[]).map((k, i) => ({ ...k, id: i }));
+
+  const najtansza = ksiazki.reduce<number | null>(
+    (m, k) => (k.cena_min !== null && (m === null || k.cena_min < m) ? k.cena_min : m),
+    null
+  );
+
+  return (
+    <div className="py-4">
+      <p className="text-sm" style={{ color: 'var(--tekst-slaby)' }}>
+        <Link href="/wydawnictwa" className="hover:underline underline-offset-4">
+          Wydawnictwa
+        </Link>
+      </p>
+      <h1 className="tytul text-3xl font-bold mt-1">{w.nazwa}</h1>
+
+      {w.ksiazek > 0 ? (
+        <p className="mt-2" style={{ color: 'var(--tekst-slaby)' }}>
+          {w.ksiazek} {w.ksiazek === 1 ? 'tytuł' : 'tytułów'} w porównywarce
+          {najtansza !== null ? `, najtaniej od ${zl(najtansza)}` : ''}.
+        </p>
+      ) : null}
+
+      {ksiazki.length === 0 ? (
+        <p className="mt-8" style={{ color: 'var(--tekst-slaby)' }}>
+          Nie mam jeszcze tytułów tego wydawnictwa.
+        </p>
+      ) : (
+        <>
+          <div className="mt-6">
+            {ksiazki.map((k) => (
+              <KartaKsiazki key={k.slug} k={k} />
+            ))}
+          </div>
+
+          {/*
+            * Nastepna strona tylko wtedy, gdy ta jest PELNA. Inaczej
+            * wiedzie do pustej listy, a tego nie chcemy ani pokazywac
+            * czytelnikowi, ani podsuwac wyszukiwarce.
+            */}
+          <nav className="mt-8 flex gap-4 text-sm">
+            {nr > 1 ? (
+              <Link
+                href={`/wydawnictwo/${w.slug}${nr - 1 > 1 ? `?s=${nr - 1}` : ''}`}
+                className="hover:underline underline-offset-4"
+              >
+                Poprzednia strona
+              </Link>
+            ) : null}
+            {ksiazki.length === NA_STRONE ? (
+              <Link
+                href={`/wydawnictwo/${w.slug}?s=${nr + 1}`}
+                className="hover:underline underline-offset-4"
+              >
+                Następna strona
+              </Link>
+            ) : null}
+          </nav>
+        </>
+      )}
+    </div>
+  );
+}

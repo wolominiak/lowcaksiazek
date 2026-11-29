@@ -275,7 +275,7 @@ async function main() {
   });
   const strumien = odp.body.pipeThrough(czujka);
 
-  const stat = { przejrzanych: 0, ofert: 0, po_isbn: 0, po_tytule: 0, bez_ceny: 0, bez_identyfikacji: 0, nie_ksiazka: 0, bestsellerow: 0, z_rokiem: 0, z_wydawca: 0 };
+  const stat = { przejrzanych: 0, ofert: 0, po_isbn: 0, po_tytule: 0, bez_ceny: 0, bez_identyfikacji: 0, nie_ksiazka: 0, bestsellerow: 0, z_rokiem: 0, z_wydawca: 0, z_gatunkiem: 0 };
   let bufor: Record<string, unknown>[] = [];
   let zapisanych = 0;
 
@@ -313,6 +313,7 @@ async function main() {
     if (oferta.bestseller) stat.bestsellerow++;
     if (oferta.rok !== null) stat.z_rokiem++;
     if (oferta.wydawnictwo) stat.z_wydawca++;
+    if (oferta.gatunek) stat.z_gatunkiem++;
     else stat.po_tytule++;
 
     bufor.push(doWiersza(oferta, ZRODLO));
@@ -339,6 +340,7 @@ async function main() {
   console.log(`oznaczonych bestseller: ${stat.bestsellerow.toLocaleString("pl-PL")}  (oznaczenie ksiegarni w feedzie)`);
   console.log(`z rokiem wydania      : ${stat.z_rokiem.toLocaleString("pl-PL")}`);
   console.log(`z wydawnictwem        : ${stat.z_wydawca.toLocaleString("pl-PL")}`);
+  console.log(`z gatunkiem           : ${stat.z_gatunkiem.toLocaleString("pl-PL")}`);
   console.log(`czas pobierania       : ${sekundy(start)}`);
 
   if (PROBNY) {
@@ -592,6 +594,15 @@ async function main() {
    * przekraczalo go, a wtedy strona glowna rysowala "0 tytulow
    * z cenami" i zapamietywala te zera na godzine.
    */
+  for (const [opis, funkcja] of [
+    ['wydawnictw', 'odswiez_liczniki_wydawnictw'],
+    ['gatunkow', 'odswiez_liczniki_kategorii'],
+  ] as const) {
+    const { data, error } = await baza!.rpc(funkcja);
+    if (error) console.error(`  liczniki ${opis}: BLAD`, error.message);
+    else console.log(`  liczniki ${opis}: zaktualizowano ${data ?? 0}`);
+  }
+
   const { data: liczby, error: bladLiczb } = await baza!.rpc('odswiez_liczby_formatow');
   if (bladLiczb) {
     // Nie konczymy przebiegu - katalog jest juz scalony, a liczniki
@@ -626,6 +637,7 @@ function doWiersza(o: Oferta, zrodlo: string): Record<string, unknown> {
     bestseller: o.bestseller,
     rok: o.rok,
     wydawnictwo: o.wydawnictwo,
+    gatunek: o.gatunek,
   };
 }
 

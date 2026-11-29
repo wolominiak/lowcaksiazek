@@ -165,6 +165,62 @@ const PRZYPADKI: Przypadek[] = [
     oczekiwane: { rok: null },
   },
   {
+    nazwa: 'Gatunek: pierwszy czlon po ogolnym "Ksiazki" (ukosnik)',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="https://taniaksiazka.pl/p/20" price="19.99">
+            <cat><![CDATA[Książki / Literatura obyczajowa / Erotyczna]]></cat>
+            <name>Powiesc</name>
+            <attrs><a name="EAN">9788324160860</a><a name="Autor">A B</a></attrs>
+          </o></offers>`,
+    oczekiwane: { gatunek: 'Literatura obyczajowa' },
+  },
+  {
+    nazwa: 'Gatunek: ten sam mechanizm przy strzalce Empiku',
+    klucz: 'empik',
+    xml: `<offers><o url="https://empik.com/p/21" price="29.99 PLN">
+            <cat><![CDATA[Książki > Sztuka > Malarstwo]]></cat>
+            <name>Kossakowie</name>
+            <attrs><a name="EAN">9788304028166</a></attrs>
+          </o></offers>`,
+    oczekiwane: { gatunek: 'Sztuka' },
+  },
+  {
+    /*
+     * "Ksiazki obcojezyczne" NIE jest czlonem ogolnym - to juz
+     * gatunek. Odrzucamy tylko czlony dokladnie ogolne.
+     */
+    nazwa: 'Gatunek: "Ksiazki obcojezyczne" zostaje, bo to nie dzial',
+    klucz: 'swiatksiazki-bb-ksiazka',
+    xml: `<offers><o url="https://swiatksiazki.pl/p/22" price="57.500000">
+            <cat>Książki obcojęzyczne / ukraińskie</cat>
+            <name>Szepty zmarlych</name>
+            <attrs><a name="ISBN">9786171504981</a></attrs>
+          </o></offers>`,
+    oczekiwane: { gatunek: 'Książki obcojęzyczne' },
+  },
+  {
+    nazwa: 'Gatunek: mala litera na poczatku jest podnoszona',
+    klucz: 'swiatksiazki-bb-ksiazka',
+    xml: `<offers><o url="https://swiatksiazki.pl/p/23" price="29.29">
+            <cat>Książki / poradniki</cat>
+            <name>Poradnik</name>
+            <attrs><a name="ISBN">9786171504998</a></attrs>
+          </o></offers>`,
+    oczekiwane: { gatunek: 'Poradniki' },
+  },
+  {
+    nazwa: 'Gatunek: brak kategorii to brak gatunku, nie zgadywanie',
+    klucz: 'publio',
+    xml: `<products><product>
+            <title>Bez kategorii</title>
+            <authors>A B</authors>
+            <isbn>9788324160877</isbn>
+            <price>19.99</price>
+            <url>https://publio.pl/x</url>
+          </product></products>`,
+    oczekiwane: { gatunek: '' },
+  },
+  {
     nazwa: 'TaniaKsiazka: brak atrybutu Bestseller to nie bestseller',
     klucz: 'taniaksiazka',
     xml: `<offers><o url="https://taniaksiazka.pl/p/11" price="29.99">

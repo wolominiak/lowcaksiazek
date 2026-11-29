@@ -484,6 +484,8 @@ export type Oferta = {
   rok: number | null;
   /** Wydawnictwo, gdy feed je podaje. */
   wydawnictwo: string;
+  /** Gatunek wyciagniety ze sciezki kategorii sklepu. */
+  gatunek: string;
   url: string;
   tytul: string;
   autor: string;
@@ -529,6 +531,55 @@ export function toKsiazka(kategoria: string): boolean {
     return true;
   }
   return !DZIALY_NIEKSIAZKOWE.some((z) => dzial.includes(z));
+}
+
+/**
+ * GATUNEK ZE SCIEZKI KATEGORII SKLEPU.
+ *
+ * Kazdy sklep ma wlasne drzewo i wlasny separator:
+ *
+ *   TaniaKsiazka   Ksiazki / Literatura obyczajowa / Erotyczna
+ *   Empik          Ksiazki > Sztuka > Malarstwo
+ *   Swiat Ksiazki  Ksiazki / poradniki
+ *   Swiat Ksiazki  Ksiazki obcojezyczne / ukrainskie
+ *
+ * Nie probujemy tych drzew ujednolicac - to by bylo zgadywanie przy
+ * tysiacach galezi. Bierzemy JEDEN czlon: pierwszy po ogolnym
+ * "Ksiazki". Jest gruby, ale pochodzi wprost z danych sklepu
+ * i nie wymaga zadnej recznej tabeli tlumaczen.
+ *
+ * Czlon ogolny odrzucamy tylko wtedy, gdy jest DOKLADNIE ogolny.
+ * "Ksiazki obcojezyczne" zostaje, bo to juz jest gatunek, a nie
+ * nazwa calego dzialu.
+ */
+const CZLONY_OGOLNE = new Set([
+  'ksiazki', 'ksiazka', 'książki', 'książka',
+  'ebooki', 'ebook', 'e-booki', 'e-book',
+  'audiobooki', 'audiobook', 'audiobooki mp3',
+  'wszystkie', 'katalog', 'produkty', 'home', 'start',
+]);
+
+export function gatunekZKategorii(sciezka: string): string {
+  if (!sciezka) return '';
+
+  const czlony = sciezka
+    .split(/[>\/|»]|→/)
+    .map((c) => c.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  if (czlony.length === 0) return '';
+
+  const pierwszyKonkretny =
+    czlony.find((c) => !CZLONY_OGOLNE.has(c.toLowerCase())) ?? czlony[0];
+
+  /*
+   * Gorna granica dlugosci. Niektore feedy wsadzaja w sciezke cale
+   * zdanie opisowe, a to nie jest nazwa gatunku i nie nadaje sie ani
+   * na naglowek, ani na adres strony.
+   */
+  if (pierwszyKonkretny.length > 60) return '';
+
+  return pierwszyKonkretny.charAt(0).toUpperCase() + pierwszyKonkretny.slice(1);
 }
 
 /**
@@ -624,6 +675,10 @@ export function zRekordu(
     ? odkodujEncje(wezWedlug(o, pola, f.wydawnictwo)).trim().slice(0, 120)
     : '';
 
+  // Sciezke kategorii mamy juz odczytana wyzej, przy sprawdzaniu,
+  // czy to w ogole ksiazka.
+  const gatunek = gatunekZKategorii(odkodujEncje(kategoria));
+
   const bazowa = parseFloat(
     ((o.atrybuty.price_base || o.atrybuty.old_price) ?? '').replace(',', '.')
   );
@@ -652,6 +707,7 @@ export function zRekordu(
       bestseller,
       rok,
       wydawnictwo,
+      gatunek,
       url,
       tytul,
       autor,
