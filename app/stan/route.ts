@@ -149,7 +149,7 @@ export async function GET(zadanie: Request) {
   if (doPobrania) {
     const { data: ksiazka } = await baza
       .from('ksiazki')
-      .select('id, isbn, tytul, autor_tekst, bb_oid, ceny_sprawdzone, ofert')
+      .select('id, isbn, tytul, autor_tekst, bb_oid, ceny_sprawdzone, api_sprawdzone, ofert')
       .eq('slug', doPobrania)
       .maybeSingle();
 
@@ -159,7 +159,7 @@ export async function GET(zadanie: Request) {
       const k = ksiazka as {
         id: number; isbn: string | null; tytul: string;
         autor_tekst: string | null; bb_oid: string | null;
-        ceny_sprawdzone: string | null; ofert: number;
+        ceny_sprawdzone: string | null; api_sprawdzone: string | null; ofert: number;
       };
       dodaj('Dociaganie na zadanie     : ' + k.tytul);
       dodaj('  ofert przed            : ' + k.ofert);
@@ -169,7 +169,7 @@ export async function GET(zadanie: Request) {
       const dopisanych = await dociagnijOferty({
         id: k.id, isbn: k.isbn, tytul: k.tytul,
         autor: k.autor_tekst, bbOid: k.bb_oid,
-        cenySprawdzone: k.ceny_sprawdzone,
+        apiSprawdzone: k.api_sprawdzone,
       }, true);
       dodaj('  dopisanych ofert       : ' + dopisanych + ' w ' + (Date.now() - start) + ' ms');
       const { data: po } = await baza

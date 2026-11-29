@@ -62,17 +62,27 @@ export type DoDociagniecia = {
   tytul: string;
   autor: string | null;
   bbOid: string | null;
-  cenySprawdzone: string | null;
+  /** Kiedy ostatnio PYTALISMY API o te pozycje. */
+  apiSprawdzone: string | null;
   /** Ostatnie przejscie do sklepu z tej pozycji. */
   klikniete?: string | null;
 };
 
 export function wymagaOdswiezenia(k: {
-  cenySprawdzone: string | null;
+  apiSprawdzone: string | null;
   klikniete?: string | null;
 }): boolean {
   if (!DOCIAGANIE_WLACZONE) return false;
-  if (!k.cenySprawdzone) return true;
+
+  /*
+   * Liczy sie czas ostatniego ZAPYTANIA DO API, nie ostatniego
+   * przeliczenia licznikow. ceny_sprawdzone ustawia kazdy import
+   * i kazde scalenie, wiec na niej caly katalog wygladal na swiezo
+   * sprawdzony i dociaganie nie ruszalo przez dobe - mimo ze do API
+   * nikt nie zadzwonil. "Walka psow" miala przez to 2 oferty po 5,99
+   * przy pieciu w widzecie BUY.BOX, z najtansza za 4,79.
+   */
+  if (!k.apiSprawdzone) return true;
 
   const teraz = Date.now();
   const goraca =
@@ -80,7 +90,7 @@ export function wymagaOdswiezenia(k: {
     teraz - new Date(k.klikniete).getTime() < GORACE_PRZEZ_DNI * 24 * 3600_000;
 
   const prog = (goraca ? SWIEZOSC_GORACE_GODZIN : SWIEZOSC_GODZIN) * 3600_000;
-  return teraz - new Date(k.cenySprawdzone).getTime() > prog;
+  return teraz - new Date(k.apiSprawdzone).getTime() > prog;
 }
 
 /** ISBN w postaci, ktorej oczekuje API: same cyfry i ewentualne X. */

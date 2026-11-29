@@ -35,6 +35,7 @@ type KsiazkaPelna = {
   indeksowalna: boolean;
   bb_oid: string | null;
   ceny_sprawdzone: string | null;
+  api_sprawdzone: string | null;
   klikniete: string | null;
   oferty: Oferta[] | null;
   ksiazka_autor:
@@ -54,7 +55,7 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     .from('ksiazki')
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
-        'cena_min, ofert, formaty, indeksowalna, bb_oid, ceny_sprawdzone, klikniete, ' +
+        'cena_min, ofert, formaty, indeksowalna, bb_oid, ceny_sprawdzone, api_sprawdzone, klikniete, ' +
       'ksiazka_autor(kolejnosc, autorzy(slug, nazwa)), ' +
         'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, logo_url, abonament))'
     )
@@ -213,7 +214,7 @@ export default async function StronaKsiazki({
    * po nim. Ksiazki, ktorych nikt nie oglada, nie kosztuja nic.
    */
   if (wymagaOdswiezenia({
-    cenySprawdzone: k.ceny_sprawdzone,
+    apiSprawdzone: k.api_sprawdzone,
     klikniete: k.klikniete,
   })) {
     after(async () => {
@@ -223,7 +224,7 @@ export default async function StronaKsiazki({
         tytul: k.tytul,
         autor: k.autor_tekst,
         bbOid: k.bb_oid,
-        cenySprawdzone: k.ceny_sprawdzone,
+        apiSprawdzone: k.api_sprawdzone,
         klikniete: k.klikniete,
       });
     });
