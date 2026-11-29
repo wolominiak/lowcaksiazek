@@ -173,6 +173,7 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
   console.log(`  - po tytule i autorze   : ${stat.po_tytule}`);
   console.log(`odrzucone bez ceny        : ${stat.bez_ceny}`);
   console.log(`odrzucone bez identyfikacji: ${stat.bez_identyfikacji}  (brak numeru ORAZ brak tytulu lub autora)`);
+  console.log(`odrzucone jako nie-ksiazki : ${stat.nie_ksiazka}  (dzial sklepu: muzyka, film, zabawki)`);
 
   /*
    * Podglad odrzuconych.

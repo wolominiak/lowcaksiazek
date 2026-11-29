@@ -46,6 +46,22 @@ export type Feed = {
   urlProduktu?: string;
   okladka?: string;
   formatZnacznik?: string;
+  /**
+   * Feed WZBOGACAJACY: dopina oferty do pozycji, ktore juz sa
+   * w katalogu, i nie zaklada nowych.
+   *
+   * Dla feedow bez autora to jedyne bezpieczne ustawienie. Probny
+   * import Empika dal 1 017 840 ofert dopasowanych po numerze EAN
+   * i ani jednej po tytule, bo autora tam nie ma. Przy 211 tysiacach
+   * numerow w katalogu reszta zalozylaby setki tysiecy pozycji bez
+   * autora - bez odnosnika do niego, bez strony autora i bez
+   * mozliwosci scalenia z innym wydaniem. To nie jest wieksza baza,
+   * tylko rozcienczony katalog; punkt 11 dokumentacji opisuje, jak
+   * to konczylo sie w starej wersji.
+   *
+   * Katalog buduja feedy Z AUTOREM: Publio, TaniaKsiazka, Gandalf.
+   */
+  tylkoOferty?: boolean;
 };
 
 export const REJESTR: Record<string, Feed> = {
@@ -62,6 +78,7 @@ export const REJESTR: Record<string, Feed> = {
    * idzie po numerze, co i tak jest pewniejsze niz po tytule.
    */
   empik: {
+    tylkoOferty: true,
     url: 'https://get.feedink.com/e6ed5dacbfe60a3ea12e24759d7d5647',
     sklep: 'Empik',
     format: 'auto',
@@ -69,6 +86,7 @@ export const REJESTR: Record<string, Feed> = {
     autor: 'brak',
   },
   'swiatksiazki-bb-ksiazka': {
+    tylkoOferty: true,
     url: 'https://www.swiatksiazki.pl/media/sample/a732b918/bb/bb-ksiazka.xml',
     sklep: 'swiatksiazki.pl',
     format: 'papier',
@@ -76,6 +94,7 @@ export const REJESTR: Record<string, Feed> = {
     autor: 'brak',
   },
   'swiatksiazki-bb-ebook': {
+    tylkoOferty: true,
     url: 'https://www.swiatksiazki.pl/media/sample/a732b918/bb/bb-ebook.xml',
     sklep: 'swiatksiazki.pl',
     format: 'ebook',

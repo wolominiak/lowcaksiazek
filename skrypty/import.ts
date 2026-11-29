@@ -135,6 +135,7 @@ async function main() {
   console.log(`  - po tytule i autorze: ${stat.po_tytule}`);
   console.log(`odrzucone bez ceny    : ${stat.bez_ceny}`);
   console.log(`odrzucone bez danych  : ${stat.bez_identyfikacji}`);
+  console.log(`  odrzucone nie-ksiazki : ${stat.nie_ksiazka.toLocaleString('pl-PL')}`);
   console.log(`czas pobierania       : ${sekundy(start)}`);
 
   if (PROBNY) {
@@ -204,6 +205,9 @@ async function main() {
     const { data, error } = await baza!.rpc('scal_partia', {
       p_zrodlo: ZRODLO,
       p_limit: PORCJA,
+      // Feed wzbogacajacy dopina oferty do pozycji, ktore juz sa,
+      // i nie zaklada nowych - patrz komentarz przy tylkoOferty.
+      p_tylko_oferty: f.tylkoOferty === true,
     });
 
     if (error) {
