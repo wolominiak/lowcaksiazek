@@ -1,0 +1,49 @@
+# Podglad feedu ksiegarni - uruchamiany recznie z zakladki Actions.
+#
+# NIC NIE ZAPISUJE do bazy. Pobiera poczatek pliku, parsuje i pokazuje,
+# co zrozumial. Sluzy do sprawdzenia, czy feed odpowiada i czy parser
+# rozumie jego uklad, zanim cokolwiek trafi do katalogu.
+#
+# Dlaczego GitHub Actions, a nie Vercel: feedy maja po 100-200 MB,
+# a funkcje serwerowe maja twardy limit czasu. Tutaj mamy 6 godzin.
+
+name: Podglad feedu
+
+on:
+  workflow_dispatch:
+    inputs:
+      zrodlo:
+        description: 'Klucz zrodla, np. taniaksiazka. Puste = wszystkie.'
+        required: false
+        default: ''
+      ile:
+        description: 'Ile przykladowych ofert pokazac'
+        required: false
+        default: '10'
+
+jobs:
+  podglad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalacja
+        run: npm ci
+
+      - name: Testy parsera (bez sieci)
+        run: npm run feed:test
+
+      - name: Podglad feedu
+        run: |
+          if [ -z "${{ inputs.zrodlo }}" ]; then
+            npm run feed -- --wszystkie --ile=${{ inputs.ile }}
+          else
+            npm run feed -- --zrodlo=${{ inputs.zrodlo }} --ile=${{ inputs.ile }}
+          fi

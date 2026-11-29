@@ -1,0 +1,146 @@
+/**
+ * POBIERANIE I PODGLAD FEEDOW KSIEGARN
+ *
+ *   npx tsx skrypty/feed.ts --lista
+ *   npx tsx skrypty/feed.ts --zrodlo=taniaksiazka --ile=10
+ *   npx tsx skrypty/feed.ts --wszystkie --ile=3
+ *
+ * DOMYSLNIE NIC NIE ZAPISUJE. Sluzy do sprawdzenia, czy feed odpowiada
+ * i czy parser rozumie jego uklad, zanim cokolwiek trafi do katalogu.
+ * Przy 136 tys. pozycji to roznica miedzy wylapaniem bledu na jednej
+ * ksiazce a zasmieceniem calego katalogu.
+ *
+ * Feedy maja po 100-200 MB, wiec czytamy strumieniowo i przerywamy
+ * po --ile rekordach, nie pobierajac reszty pliku.
+ */
+
+import { REJESTR, zRekordu, type Oferta } from '../lib/feedy';
+import { czytajRekordy } from '../lib/feed-czytnik';
+
+const argumenty = new Map<string, string>();
+for (const a of process.argv.slice(2)) {
+  const [k, v] = a.replace(/^--/, '').split('=');
+  argumenty.set(k, v ?? '1');
+}
+
+function kropki(s: string, n: number): string {
+  if (s.length <= n) return s.padEnd(n);
+  return s.slice(0, n - 1) + '…';
+}
+
+async function jedenFeed(klucz: string, ile: number): Promise<void> {
+  const f = REJESTR[klucz];
+  console.log('\n' + '='.repeat(74));
+  console.log(`${klucz}  (${f.sklep})`);
+  console.log(f.url);
+  console.log('='.repeat(74));
+
+  const start = Date.now();
+  let odpowiedz: Response;
+  try {
+    odpowiedz = await fetch(f.url, {
+      headers: { 'User-Agent': 'LowcaKsiazek/2.0 (+https://lowcaksiazek.pl)' },
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (e) {
+    console.log('BLAD POBIERANIA:', e instanceof Error ? e.message : String(e));
+    return;
+  }
+
+  if (!odpowiedz.ok) {
+    console.log(`BLAD HTTP ${odpowiedz.status} ${odpowiedz.statusText}`);
+    return;
+  }
+  if (!odpowiedz.body) {
+    console.log('BLAD: pusta odpowiedz');
+    return;
+  }
+
+  const rozmiar = odpowiedz.headers.get('content-length');
+  if (rozmiar) {
+    console.log(`Rozmiar pliku: ${(Number(rozmiar) / 1048576).toFixed(1)} MB`);
+  }
+  console.log(`Odpowiedz po ${Date.now() - start} ms\n`);
+
+  const stat = { przejrzanych: 0, ofert: 0, bez_isbn: 0, bez_ceny: 0 };
+  const przyklady: Oferta[] = [];
+
+  for await (const rekord of czytajRekordy(odpowiedz.body, f.rekord ?? 'o')) {
+    stat.przejrzanych++;
+    const { oferta, powod } = zRekordu(rekord, f, klucz);
+    if (oferta) {
+      stat.ofert++;
+      if (przyklady.length < ile) przyklady.push(oferta);
+    } else if (powod) {
+      stat[powod]++;
+    }
+    if (stat.przejrzanych >= ile * 5 && przyklady.length >= ile) break;
+  }
+
+  if (przyklady.length === 0) {
+    console.log('>>> ZERO OFERT. Parser nie rozumie ukladu tego feedu albo');
+    console.log('>>> feed zmienil strukture. Sprawdz mapowanie w lib/feedy.ts.');
+  } else {
+    console.log(
+      kropki('ISBN', 15) + kropki('FORMAT', 11) + kropki('CENA', 10) +
+      kropki('TYTUL', 24) + 'AUTOR'
+    );
+    console.log('-'.repeat(74));
+    for (const o of przyklady) {
+      console.log(
+        kropki(o.isbn, 15) +
+        kropki(o.format, 11) +
+        kropki(o.cena.toFixed(2) + ' zl', 10) +
+        kropki(o.tytul || '(brak)', 24) +
+        kropki(o.autor || '(brak)', 20)
+      );
+    }
+  }
+
+  console.log();
+  console.log(`przejrzanych rekordow: ${stat.przejrzanych}`);
+  console.log(`ofert poprawnych     : ${stat.ofert}`);
+  console.log(`odrzuconych bez ISBN : ${stat.bez_isbn}`);
+  console.log(`odrzuconych bez ceny : ${stat.bez_ceny}`);
+
+  const bezTytulu = przyklady.filter((o) => !o.tytul).length;
+  const bezAutora = przyklady.filter((o) => !o.autor).length;
+  if (bezTytulu > 0) {
+    console.log(`>>> UWAGA: ${bezTytulu} z ${przyklady.length} bez tytulu - sprawdz mapowanie`);
+  }
+  if (bezAutora > 0 && f.autor !== 'brak') {
+    console.log(`>>> UWAGA: ${bezAutora} z ${przyklady.length} bez autora - sprawdz mapowanie`);
+  }
+}
+
+async function main() {
+  const ile = Math.max(1, Math.min(100, Number(argumenty.get('ile') ?? 10)));
+
+  if (argumenty.has('lista')) {
+    console.log('ZRODLA FEEDOW\n');
+    for (const [klucz, f] of Object.entries(REJESTR)) {
+      console.log(`  ${klucz.padEnd(22)} ${f.sklep.padEnd(18)} ${f.format}`);
+    }
+    console.log(`\nRazem: ${Object.keys(REJESTR).length} feedow`);
+    return;
+  }
+
+  const wybrane = argumenty.has('wszystkie')
+    ? Object.keys(REJESTR)
+    : [argumenty.get('zrodlo') ?? ''];
+
+  for (const klucz of wybrane) {
+    if (!REJESTR[klucz]) {
+      console.log(`Nieznane zrodlo: "${klucz}"`);
+      console.log('Lista dostepnych: npx tsx skrypty/feed.ts --lista');
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  for (const klucz of wybrane) {
+    await jedenFeed(klucz, ile);
+  }
+}
+
+main();
