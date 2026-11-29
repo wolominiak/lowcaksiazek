@@ -14,7 +14,19 @@
  * i jest bezuzyteczna - patrz dokumentacja/buybox.md.
  */
 
-export const BUYBOX_ID = process.env.BUYBOX_ID ?? '21555';
+/*
+ * UWAGA NA ?? ZAMIAST ||
+ *
+ * Operator ?? cofa sie do wartosci domyslnej tylko przy null
+ * i undefined. PUSTY NAPIS nie jest ani jednym, ani drugim - wiec
+ * przechodzi dalej. A pusty napis jest dokladnie tym, co ustawia
+ * GitHub Actions, gdy sekret o danej nazwie nie istnieje.
+ *
+ * Skutek byl taki, ze adres zapytania wychodzil
+ * "buybox.click//buybox.json" i API milczalo, a skrypt sugerowal
+ * zly tytul albo odrzucone zapytanie. Z || tego sie nie da zrobic.
+ */
+export const BUYBOX_ID = process.env.BUYBOX_ID || '21555';
 
 export type OfertaBB = {
   sklep: string;

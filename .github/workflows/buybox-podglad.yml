@@ -44,7 +44,10 @@ jobs:
 
       - name: Zapytanie do BUY.BOX
         env:
-          BUYBOX_ID: ${{ secrets.BUYBOX_ID }}
+          # Gdy sekret nie istnieje, GitHub podstawia PUSTY NAPIS, a nie
+          # brak zmiennej. Domyslna wartosc z kodu wchodzi wiec tylko
+          # wtedy, gdy nie nadpiszemy jej pustka - stad ten warunek.
+          BUYBOX_ID: ${{ secrets.BUYBOX_ID || '21555' }}
         run: |
           if [ -n "${{ inputs.oid }}" ]; then
             npm run buybox -- --oid="${{ inputs.oid }}"

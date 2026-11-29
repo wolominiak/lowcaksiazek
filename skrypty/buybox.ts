@@ -38,7 +38,9 @@ async function main() {
     ? { oid, name: '', info: '' }
     : { name: tytul, info: autor };
 
-  console.log(`BUY.BOX ${BUYBOX_ID}`);
+  // Identyfikator wypisany jawnie: gdy jest pusty albo inny niz
+  // oczekiwany, widac to od razu, zamiast szukac bledu w tytule.
+  console.log(`BUY.BOX, identyfikator wydawcy: ${BUYBOX_ID}`);
   console.log(oid ? `oid = ${oid}` : `name = "${tytul}"   info = "${autor}"`);
   console.log('─'.repeat(72));
 
