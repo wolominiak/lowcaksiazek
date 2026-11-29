@@ -13,9 +13,13 @@ export const metadata: Metadata = {
     'Bez reklam, bez zakładania konta.',
 };
 
+/*
+ * Wydawnictwa i Kategorie beda tu, gdy import zacznie dostarczac te dane.
+ * Lepiej nie miec pozycji w menu niz miec taka, ktora prowadzi na pusta
+ * strone - uzytkownik traci zaufanie szybciej, niz odzyskuje.
+ */
 const MENU = [
   { adres: '/autorzy', podpis: 'Autorzy' },
-  { adres: '/wydawnictwa', podpis: 'Wydawnictwa' },
   { adres: '/promocje', podpis: 'Promocje dnia' },
   { adres: '/bestsellery', podpis: 'Bestsellery' },
   { adres: '/nowosci', podpis: 'Nowości' },
