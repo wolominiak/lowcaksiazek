@@ -62,6 +62,9 @@ jobs:
       - name: Instalacja
         run: npm ci
 
+      - name: Testy plikow workflow
+        run: npm run workflow:test
+
       - name: Testy parsera
         run: npm run feed:test
 

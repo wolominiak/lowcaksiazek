@@ -13,7 +13,8 @@
     "buybox": "tsx skrypty/buybox.ts",
     "feed:struktura": "tsx skrypty/feed-struktura.ts",
     "podgrzej": "tsx skrypty/podgrzej.ts",
-    "import:test": "tsx skrypty/import-test.ts"
+    "import:test": "tsx skrypty/import-test.ts",
+    "workflow:test": "tsx skrypty/workflow-test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

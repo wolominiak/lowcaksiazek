@@ -29,12 +29,15 @@ on:
 jobs:
   odswiez:
     runs-on: ubuntu-latest
-    # Limit zadania idzie za podanym czasem plus zapas na instalacje
-    # i testy. Bez tego "--minut=300" i tak zostalo by ubite po 70
-    # minutach, w polowie listy - skrypt konczy sie sam po swoim
-    # budzecie, wiec limit zadania ma byc tylko siatka bezpieczenstwa.
-    # Przebieg uruchomiony harmonogramem nie ma inputs, stad domyslne 50.
-    timeout-minutes: ${{ fromJSON(inputs.minut || '50') + 20 }}
+    # Staly, hojny limit zamiast wyliczanego z "minut".
+    #
+    # Wyrazenia GitHub Actions NIE MAJA arytmetyki - nie ma w nich "+"
+    # - wiec "fromJSON(inputs.minut) + 20" wywracalo caly plik jako
+    # niepoprawny. To i tak jest tylko siatka bezpieczenstwa: skrypt
+    # konczy sie sam po wlasnym budzecie czasu (--minut), a kazde
+    # zapytanie do API ma swoj limit. Maksimum GitHuba dla zadania to
+    # 360 minut, stad 350.
+    timeout-minutes: 350
 
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +48,9 @@ jobs:
 
       - name: Instalacja
         run: npm ci
+
+      - name: Testy plikow workflow
+        run: npm run workflow:test
 
       - name: Testy przed uruchomieniem
         run: npm run buybox:test
