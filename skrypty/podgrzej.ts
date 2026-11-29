@@ -19,7 +19,7 @@
  * sie po zadanym czasie zamiast gonic cala liste.
  */
 import { bazaSerwerowa } from '../lib/supabase';
-import { dociagnijOferty } from '../lib/dociaganie';
+import { dociagnijOferty, BladApi } from '../lib/dociaganie';
 
 const arg = new Map<string, string>();
 for (const a of process.argv.slice(2)) {
@@ -99,6 +99,23 @@ async function main() {
   let zrobione = 0;
   let zOfertami = 0;
   let dopisanych = 0;
+
+  /*
+   * HAMULEC NA LIMIT ZAPYTAN.
+   *
+   * API odmawiajace z powodu tempa wyglada tak samo jak ksiazka bez
+   * ofert - dopoki nie odroznimy jednego od drugiego. Teraz
+   * odrozniamy, wiec liczymy niepowodzenia POD RZAD. Kilka z rzedu
+   * znaczy, ze to nie przypadek, tylko my: przebieg konczy sie sam,
+   * zamiast przemielic reszte katalogu na sucho.
+   *
+   * Pozycje, ktore oberwaly, NIE sa oznaczane jako sprawdzone, wiec
+   * wracaja do kolejki przy nastepnym przebiegu.
+   */
+  const POD_RZAD_DO_PRZERWANIA = 8;
+  let niepowodzenPodRzad = 0;
+  let niepowodzenRazem = 0;
+  let przerwaneLimitem = false;
   let porcji = 1;
   let budzetWyczerpany = false;
 
@@ -112,13 +129,44 @@ async function main() {
 
       widziane.add(k.id);
       const start = Date.now();
-      const ile = await dociagnijOferty(
-        {
-          id: k.id, isbn: k.isbn, tytul: k.tytul, autor: k.autor_tekst,
-          bbOid: k.bb_oid, apiSprawdzone: k.api_sprawdzone, klikniete: k.klikniete,
-        },
-        true // na zadanie: przebieg nocny dziala takze przy wylaczonym dociaganiu
-      );
+
+      let ile = 0;
+      try {
+        ile = await dociagnijOferty(
+          {
+            id: k.id, isbn: k.isbn, tytul: k.tytul, autor: k.autor_tekst,
+            bbOid: k.bb_oid, apiSprawdzone: k.api_sprawdzone, klikniete: k.klikniete,
+          },
+          true, // przebieg nocny dziala takze przy wylaczonym dociaganiu
+          true  // niepowodzenia API maja tu wylecieć, nie zniknac
+        );
+        niepowodzenPodRzad = 0;
+      } catch (e) {
+        if (!(e instanceof BladApi)) throw e;
+
+        niepowodzenPodRzad++;
+        niepowodzenRazem++;
+        console.log(
+          `  API odmowilo (${e.powod}) przy "${k.tytul.slice(0, 40)}" ` +
+          `- ${niepowodzenPodRzad} pod rzad`
+        );
+
+        if (niepowodzenPodRzad >= POD_RZAD_DO_PRZERWANIA) {
+          console.log('');
+          console.log(`>>> ${POD_RZAD_DO_PRZERWANIA} ODMOW POD RZAD - KONCZE`);
+          console.log('>>> To nie wyglada na przypadek, tylko na limit zapytan.');
+          console.log(`>>> Zmniejsz --na-sekunde (teraz ${naSekunde}) i powtorz.`);
+          console.log('>>> Pozycje, ktore oberwaly, nie zostaly oznaczone jako');
+          console.log('>>> sprawdzone, wiec wracaja do kolejki.');
+          przerwaneLimitem = true;
+          budzetWyczerpany = true;
+          break;
+        }
+
+        const uplyneloB = Date.now() - start;
+        if (uplyneloB < odstepMs) await czekaj(odstepMs - uplyneloB);
+        continue;
+      }
 
       zrobione++;
       if (ile > 0) { zOfertami++; dopisanych += ile; }
@@ -157,7 +205,9 @@ async function main() {
   if (bladLiczb) console.error('Liczniki strony glownej: BLAD', bladLiczb.message);
 
   console.log('-'.repeat(70));
+  if (przerwaneLimitem) console.log('PRZERWANE   : limit zapytan API');
   console.log(`Porcji       : ${porcji}`);
+  console.log(`Odmow API    : ${niepowodzenRazem}  (nieoznaczone, wroca do kolejki)`);
   console.log(`Odpytanych   : ${zrobione}`);
   console.log(`Z ofertami   : ${zOfertami}`);
   console.log(`Dopisanych   : ${dopisanych}`);

@@ -170,6 +170,18 @@ async function pobierz(k: DoDociagniecia): Promise<Wynik | null> {
 
   for (const { parametry, tytulJestEchem } of proby) {
     const odp = await zapytajBuyboxPelne(parametry);
+
+    /*
+     * API NIE ODPOWIEDZIALO - to nie jest "brak ofert".
+     *
+     * Przerywamy od razu, zamiast probowac kolejnych wariantow:
+     * skoro serwer odmawia, nastepne pytanie tez odmowi, a kazda
+     * proba to dodatkowe obciazenie dokladnie wtedy, gdy nie nalezy
+     * go dokladac. Wywolujacy rozpozna to po polu blad i NIE oznaczy
+     * pozycji jako sprawdzonej.
+     */
+    if (odp.blad) return { odp, tytulJestEchem };
+
     if (odp.oferty.length === 0) continue;
     // Oceny dokonuje baza przy zapisie - tutaj tylko oddajemy koperte
     // razem z informacja, czy tytul w niej jest echem naszego pytania.
@@ -188,15 +200,44 @@ async function pobierz(k: DoDociagniecia): Promise<Wynik | null> {
  * okazalo sie zle, calosc cofa jedno polecenie w bazie, nie ruszajac
  * ofert z feedow.
  */
+/** Niepowodzenie zapytania do API - odrozniane od braku ofert. */
+export class BladApi extends Error {
+  constructor(public readonly powod: string, public readonly kod: number) {
+    super(powod);
+    this.name = 'BladApi';
+  }
+}
+
 export async function dociagnijOferty(
   k: DoDociagniecia,
-  naZadanie = false
+  naZadanie = false,
+  /*
+   * Czy niepowodzenie API ma wyleciec na zewnatrz.
+   *
+   * Strona ksiazki ma je przelknac - czytelnik nie powinien zobaczyc
+   * bledu dlatego, ze partner akurat nie odpowiada. Przebieg nocny
+   * MUSI je zobaczyc: po liczbie niepowodzen poznaje, ze przekroczyl
+   * limit zapytan, i ma sie wtedy zatrzymac, a nie mielic katalog na
+   * sucho.
+   */
+  rzucajBledyApi = false
 ): Promise<number> {
   if (!DOCIAGANIE_WLACZONE && !naZadanie) return 0;
   try {
     const wynik = await pobierz(k);
     if (!wynik) return 0;
     const { odp, tytulJestEchem } = wynik;
+
+    /*
+     * Niepowodzenie zapytania konczy sie TUTAJ, bez zapisu.
+     * Oznaczenie api_sprawdzone wylaczyloby te pozycje z kolejki na
+     * dobe za cudzy problem, a przy limicie zapytan wylaczyloby caly
+     * katalog w jednym przebiegu.
+     */
+    if (odp.blad) {
+      throw new BladApi(odp.blad, odp.kod ?? 0);
+    }
+
     const oferty = odp.oferty;
 
     const baza = bazaSerwerowa();
@@ -255,6 +296,7 @@ export async function dociagnijOferty(
     }
     return ile;
   } catch (blad) {
+    if (rzucajBledyApi && blad instanceof BladApi) throw blad;
     console.error('Dociaganie ofert, ksiazka', k.id, '-', blad);
     return 0;
   }

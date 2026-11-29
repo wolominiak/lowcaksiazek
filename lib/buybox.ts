@@ -72,6 +72,17 @@ export type OdpowiedzBB = {
   /** Autor produktu. */
   autor: string;
   okladka: string;
+  /**
+   * Powod NIEPOWODZENIA zapytania - puste, gdy API odpowiedzialo.
+   *
+   * Pusta lista ofert przy pustym bledzie znaczy "API zna produkt,
+   * ale nikt go nie ma". Pusta lista z wypelnionym bledem znaczy
+   * "nie wiemy nic" - i wtedy NIE WOLNO oznaczac pozycji jako
+   * sprawdzonej, bo zablokowalibysmy ja na dobe za cudzy problem.
+   */
+  blad?: string;
+  /** Kod HTTP, gdy serwer odpowiedzial. 429 to limit zapytan. */
+  kod?: number;
 };
 
 /**
@@ -82,11 +93,25 @@ export type OdpowiedzBB = {
  * Bez tego sprawdzenia do "Dziennika z wiezienia" Palikota dopisalo
  * sie 41 ofert "Przemiany" Kafki, przy zapytaniu po numerze ISBN.
  */
+/**
+ * Zapytanie do API.
+ *
+ * ROZROZNIENIE, KTOREGO TU DOTAD NIE BYLO: "API odpowiedzialo, ze nie
+ * ma ofert" to zupelnie co innego niz "API nie odpowiedzialo". Obie
+ * sytuacje zwracaly pusty wynik, wiec odmowa z powodu limitu zapytan
+ * wygladala identycznie jak brak ofert - a wywolujacy oznaczal
+ * pozycje jako sprawdzona i szedl dalej.
+ *
+ * Przy podkrecaniu tempa to byloby katastrofalne: przemielilibysmy
+ * katalog, nie dopisali ani jednej oferty i oznaczyli wszystko jako
+ * odpytane, bez jednego bledu w logu.
+ */
 export async function zapytajBuyboxPelne(
   parametry: Record<string, string>,
   limitMs = 8000
 ): Promise<OdpowiedzBB> {
   const puste: OdpowiedzBB = { oferty: [], tytul: '', autor: '', okladka: '', space: '' };
+  const nieudane = (powod: string, kod = 0): OdpowiedzBB => ({ ...puste, blad: powod, kod });
   const pytanie = new URLSearchParams(parametry);
   const adres = `https://buybox.click/${encodeURIComponent(BUYBOX_ID)}/buybox.json?${pytanie}`;
 
@@ -97,16 +122,16 @@ export async function zapytajBuyboxPelne(
       headers: { 'User-Agent': 'LowcaKsiazek/2.0 (+https://lowcaksiazek.pl)' },
       cache: 'no-store',
     });
-  } catch {
-    return puste;
+  } catch (e) {
+    return nieudane(e instanceof Error ? e.message : 'brak polaczenia');
   }
-  if (!odp.ok) return puste;
+  if (!odp.ok) return nieudane(`HTTP ${odp.status}`, odp.status);
 
   let dane: unknown;
   try {
     dane = await odp.json();
   } catch {
-    return puste;
+    return nieudane('odpowiedz nie jest JSON-em');
   }
 
   const k = dane as {
