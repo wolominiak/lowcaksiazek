@@ -70,7 +70,12 @@ export function ZakladkiOfert({ grupy }: { grupy: Grupa[] }) {
             {g.oferty.map((o, i) => (
               <li key={o.id}>
                 <a
-                  href={o.url}
+                  /*
+                   * Przez wlasna domene, NIGDY wprost do sklepu:
+                   * prowizje naliczaja tylko linki partnerskie
+                   * z BUY.BOX, budowane w chwili klikniecia.
+                   */
+                  href={`/go/${o.id}`}
                   target="_blank"
                   rel="nofollow sponsored noopener"
                   className="flex items-center justify-between gap-4 rounded-lg border p-3 transition-shadow hover:shadow-md"

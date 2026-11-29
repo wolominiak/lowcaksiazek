@@ -8,7 +8,8 @@
     "start": "next start",
     "feed": "tsx skrypty/feed.ts",
     "feed:test": "tsx skrypty/feed-test.ts",
-    "import": "tsx skrypty/import.ts"
+    "import": "tsx skrypty/import.ts",
+    "buybox:test": "tsx skrypty/buybox-test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

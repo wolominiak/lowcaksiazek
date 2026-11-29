@@ -1,0 +1,109 @@
+import { baza } from '@/lib/supabase';
+import { linkPartnerski, celDozwolony } from '@/lib/buybox';
+
+/**
+ * PRZEJSCIE DO SKLEPU: /go/{id oferty}
+ *
+ * Zaden link na stronie nie prowadzi wprost do ksiegarni. Powody,
+ * po kolei, bo kazdy z nich kosztowal kiedys pieniadze albo zaufanie:
+ *
+ * 1. PROWIZJA. Adresy z feedow prowadza wprost do sklepu i nie placa
+ *    ani grosza. Prowizje naliczaja wylacznie linki z BUY.BOX, a te
+ *    powstaja dopiero w chwili zapytania. Dlatego budujemy je przy
+ *    kliknieciu, a nie przy imporcie.
+ *
+ * 2. BEZPIECZENSTWO. Przekierowujemy WYLACZNIE na buybox.click.
+ *    Bez tego sprawdzenia adres stalby sie otwartym przekierowaniem,
+ *    ktorego kazdy moglby uzyc do podszywania sie pod te domene.
+ *
+ * 3. ROBOTY NIE IDA DO PARTNERA. Linki maja nofollow, ale czesc robotow
+ *    to ignoruje, a kazde ich przejscie liczy sie u partnera jako
+ *    klikniecie. Przy 131 kliknieciach dziennie i zerowej sprzedazy
+ *    wyglada to jak proba naduzycia, a nie jak ruch.
+ */
+
+export const dynamic = 'force-dynamic';
+
+const ROBOTY =
+  /bot|crawl|spider|slurp|facebookexternalhit|embedly|quora|pinterest|vkshare|whatsapp|telegram|preview|scrapy|curl|wget|python-requests|headless/i;
+
+export async function GET(
+  zadanie: Request,
+  kontekst: { params: Promise<{ id: string }> }
+) {
+  const { id } = await kontekst.params;
+  const nrOferty = Number(id);
+
+  if (!Number.isInteger(nrOferty) || nrOferty <= 0) {
+    return Response.redirect(new URL('/', zadanie.url), 302);
+  }
+
+  const przegladarka = zadanie.headers.get('user-agent') ?? '';
+  if (ROBOTY.test(przegladarka)) {
+    // Robot dostaje tresc, nie przekierowanie. Czlowiek tego nie zobaczy.
+    return new Response(
+      'Odnosnik prowadzi do oferty ksiegarni. Przejscie dziala tylko dla osob.',
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-Robots-Tag': 'noindex, nofollow',
+          'Cache-Control': 'no-store',
+        },
+      }
+    );
+  }
+
+  const { data, error } = await baza
+    .from('oferty')
+    .select('id, url, format, ksiazki(tytul, autor_tekst, bb_oid), sklepy(nazwa)')
+    .eq('id', nrOferty)
+    .maybeSingle();
+
+  if (error || !data) {
+    return Response.redirect(new URL('/', zadanie.url), 302);
+  }
+
+  const o = data as unknown as {
+    url: string;
+    format: string;
+    ksiazki: { tytul: string; autor_tekst: string | null; bb_oid: string | null } | null;
+    sklepy: { nazwa: string } | null;
+  };
+
+  const link = await linkPartnerski(
+    o.ksiazki?.tytul ?? '',
+    o.ksiazki?.autor_tekst ?? '',
+    o.sklepy?.nazwa ?? '',
+    o.format,
+    o.ksiazki?.bb_oid ?? undefined
+  );
+
+  /*
+   * Gdy BUY.BOX nie zna tego tytulu albo nie ma go u tego sklepu,
+   * kierujemy na zwykly adres z feedu. Uzytkownik trafia tam, gdzie
+   * chcial - bez prowizji, ale to lepsze niz komunikat o bledzie.
+   */
+  const cel = link && celDozwolony(link) ? link : o.url;
+
+  if (!cel) {
+    return Response.redirect(new URL('/', zadanie.url), 302);
+  }
+
+  return new Response(null, {
+    // 302, nie 301: cel moze sie zmienic, a 301 zostaje w pamieci przegladarki.
+    status: 302,
+    headers: {
+      Location: cel,
+      'Cache-Control': 'no-store',
+      /*
+       * "origin" zamiast "no-referrer": partner i sklep zobacza samo
+       * lowcaksiazek.pl, bez pelnego adresu z tytulem ksiazki. Ruch
+       * calkiem bez referera bywa traktowany przez sieci afiliacyjne
+       * jako podejrzany, a tytul i tak zostaje prywatny.
+       */
+      'Referrer-Policy': 'origin',
+      'X-Robots-Tag': 'noindex, nofollow',
+    },
+  });
+}

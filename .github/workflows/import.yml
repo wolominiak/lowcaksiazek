@@ -44,6 +44,9 @@ jobs:
       - name: Testy parsera
         run: npm run feed:test
 
+      - name: Testy linkow partnerskich
+        run: npm run buybox:test
+
       - name: Import
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://ijdsmjsnnydmzpqgpfen.supabase.co
