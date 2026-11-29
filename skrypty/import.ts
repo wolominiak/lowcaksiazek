@@ -203,15 +203,74 @@ async function main() {
 
   /* ---------- pobranie i parsowanie ---------- */
   const start = Date.now();
-  const odp = await fetch(f.url, {
-    headers: { 'User-Agent': 'LowcaKsiazek/2.0 (+https://lowcaksiazek.pl)' },
-    signal: AbortSignal.timeout(600_000),
-  });
+
+  /*
+   * LIMIT LICZY CISZE, NIE CALY CZAS POBIERANIA.
+   *
+   * Bylo AbortSignal.timeout(600_000) na calym zapytaniu, czyli
+   * "przerwij po dziesieciu minutach, cokolwiek by sie dzialo".
+   * Feed Empika ma 2,3 mln rekordow i kazdy z nich jest po drodze
+   * parsowany oraz zapisywany do tabeli przejsciowej - wiec strumien
+   * czyta sie tak wolno, jak szybko nadazamy. Gdy baza jest zajeta
+   * (choćby drugim importem), dziesiec minut nie wystarcza i przebieg
+   * ginie z "The operation was aborted due to timeout", mimo ze nic
+   * sie nie zepsulo.
+   *
+   * Sensowne pytanie brzmi nie "jak dlugo to trwa", tylko "czy serwer
+   * jeszcze cokolwiek przysyla". Czujka zeruje sie przy kazdej porcji
+   * danych i przerywa dopiero wtedy, gdy przez CISZA_SEKUND nie
+   * przyszlo nic.
+   */
+  const CISZA_SEKUND = Number(arg.get('cisza') ?? 180);
+  const sterownik = new AbortController();
+  let cisza: ReturnType<typeof setTimeout> | null = null;
+  let przerwaneZCiszy = false;
+
+  const odswiezCzujke = () => {
+    if (cisza) clearTimeout(cisza);
+    cisza = setTimeout(() => {
+      przerwaneZCiszy = true;
+      sterownik.abort();
+    }, CISZA_SEKUND * 1000);
+  };
+  const zgasCzujke = () => {
+    if (cisza) clearTimeout(cisza);
+    cisza = null;
+  };
+
+  odswiezCzujke();
+
+  let odp: Response;
+  try {
+    odp = await fetch(f.url, {
+      headers: { 'User-Agent': 'LowcaKsiazek/2.0 (+https://lowcaksiazek.pl)' },
+      signal: sterownik.signal,
+    });
+  } catch (e) {
+    zgasCzujke();
+    console.error(
+      przerwaneZCiszy
+        ? `BLAD POBIERANIA: serwer feedu milczal ponad ${CISZA_SEKUND} s`
+        : `BLAD POBIERANIA: ${e instanceof Error ? e.message : String(e)}`
+    );
+    process.exit(1);
+  }
 
   if (!odp.ok || !odp.body) {
+    zgasCzujke();
     console.error(`BLAD POBIERANIA: HTTP ${odp.status}`);
     process.exit(1);
   }
+
+  // Kazda porcja danych zeruje czujke.
+  const czujka = new TransformStream<Uint8Array, Uint8Array>({
+    transform(porcja, kolejka) {
+      odswiezCzujke();
+      kolejka.enqueue(porcja);
+    },
+    flush: zgasCzujke,
+  });
+  const strumien = odp.body.pipeThrough(czujka);
 
   const stat = { przejrzanych: 0, ofert: 0, po_isbn: 0, po_tytule: 0, bez_ceny: 0, bez_identyfikacji: 0, nie_ksiazka: 0, bestsellerow: 0, z_rokiem: 0, z_wydawca: 0 };
   let bufor: Record<string, unknown>[] = [];
@@ -231,7 +290,7 @@ async function main() {
     bufor = [];
   }
 
-  for await (const rekord of czytajRekordy(odp.body, f.rekord ?? 'o')) {
+  for await (const rekord of czytajRekordy(strumien, f.rekord ?? 'o')) {
     if (stat.przejrzanych >= LIMIT) break;
     stat.przejrzanych++;
 
@@ -252,6 +311,14 @@ async function main() {
     if (bufor.length >= PARTIA) await oproznij();
   }
   await oproznij();
+
+  /*
+   * Czujka musi zgasnac takze wtedy, gdy przerwalismy czytanie na
+   * --limit - wtedy strumien nie dobiega konca i flush sie nie
+   * wykona, a wiszacy setTimeout trzymalby proces przy zyciu az do
+   * odliczenia ciszy.
+   */
+  zgasCzujke();
 
   console.log();
   console.log(`przejrzanych rekordow : ${stat.przejrzanych}`);
