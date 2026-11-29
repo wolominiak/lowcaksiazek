@@ -300,6 +300,40 @@ async function main() {
     console.log(`  ${w.etap.padEnd(34)} ${String(w.ile).padStart(8)}`);
   }
 
+  /*
+   * Rozpoznanie sklepow abonamentowych idzie sklep po sklepie.
+   * Jednym zapytaniem na cala tabele ofert wywalalo sie na limicie
+   * 8 sekund PostgREST-a przy 643 tys. ofert - a tabela tylko rosnie.
+   */
+  const { data: sklepy, error: bladListy } = await baza!
+    .from('sklepy').select('id, nazwa').order('id');
+
+  if (bladListy) {
+    console.error('BLAD POBIERANIA SKLEPOW:', bladListy.message);
+    process.exit(1);
+  }
+
+  let razemPlanow = 0;
+  const abonamentowe: string[] = [];
+
+  for (const s of (sklepy ?? []) as { id: number; nazwa: string }[]) {
+    const { data, error } = await baza!.rpc('scal_plany_sklepu', { p_sklep: s.id });
+
+    if (error) {
+      console.error(`BLAD ROZPOZNANIA ABONAMENTU (${s.nazwa}):`, error.message);
+      process.exit(1);
+    }
+
+    const w = (data ?? [])[0] as { oznaczonych: number; abonament: boolean } | undefined;
+    if (!w) continue;
+
+    razemPlanow += w.oznaczonych;
+    if (w.abonament) abonamentowe.push(s.nazwa);
+  }
+
+  console.log(`  ${'ofert oznaczonych jako abonament'.padEnd(34)} ${String(razemPlanow).padStart(8)}`);
+  console.log(`  sklepy abonamentowe: ${abonamentowe.length > 0 ? abonamentowe.join(', ') : 'brak'}`);
+
   console.log(`\nscalanie: ${sekundy(startScal)}, calosc: ${sekundy(start)}`);
 }
 
