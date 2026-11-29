@@ -89,20 +89,38 @@ async function poczatekPliku(): Promise<{ tekst: string; bajtow: number; typ: st
   return { tekst, bajtow: razem, typ };
 }
 
-/** Znacznik powtarzajacy sie najczesciej to prawie na pewno rekord. */
+/**
+ * Rekord to BEZPOSREDNIE DZIECKO elementu glownego.
+ *
+ * Pierwsza wersja brala znacznik wystepujacy najczesciej i mylila sie
+ * w obu sprawdzonych feedach: w Swiecie Ksiazki wskazala "a" (czyli
+ * pole <a name="ISBN">), a w feedzie Empika "imgs". Oba sa czeste
+ * wlasnie dlatego, ze siedza WEWNATRZ rekordu.
+ *
+ * Liczenie zagnieżdzenia nie zgaduje: schodzimy przez znaczniki,
+ * pilnujemy glebokosci i bierzemy pierwszy element na poziomie 1.
+ */
 function zgadnijRekord(tekst: string): string | null {
-  const ile = new Map<string, number>();
-  for (const m of tekst.matchAll(/<\/([A-Za-z_][\w.-]*)>/g)) {
-    ile.set(m[1], (ile.get(m[1]) ?? 0) + 1);
+  const znaczniki = /<(\/?)([A-Za-z_][\w.-]*)([^>]*?)(\/?)>/g;
+  let glebokosc = -1;
+  let m: RegExpExecArray | null;
+
+  while ((m = znaczniki.exec(tekst)) !== null) {
+    const zamykajacy = m[1] === '/';
+    const nazwa = m[2];
+    const samozamykajacy = m[4] === '/';
+
+    if (zamykajacy) {
+      glebokosc--;
+      continue;
+    }
+    if (samozamykajacy) continue;
+
+    glebokosc++;
+    // 0 to element glowny (np. "offers"), 1 to rekord.
+    if (glebokosc === 1) return nazwa;
   }
-  const posortowane = [...ile.entries()].sort((a, b) => b[1] - a[1]);
-  // Rekord musi wystapic kilka razy i zawierac inne znaczniki w srodku.
-  for (const [nazwa, n] of posortowane) {
-    if (n < 3) continue;
-    const blok = tekst.match(new RegExp(`<${nazwa}[\\s>][\\s\\S]*?</${nazwa}>`));
-    if (blok && /<[A-Za-z]/.test(blok[0].slice(nazwa.length + 2))) return nazwa;
-  }
-  return posortowane[0]?.[0] ?? null;
+  return null;
 }
 
 function opiszXml(tekst: string) {
@@ -183,7 +201,15 @@ async function main() {
   console.log('Pobrano        :', (bajtow / 1024).toFixed(0), 'kB poczatku pliku');
   console.log('');
 
-  if (typ === 'xml') opiszXml(tekst);
+  if (typ === 'xml') {
+    // Deklaracja, komentarze i sekcje DOCTYPE zaburzylyby liczenie
+    // glebokosci, wiec usuwamy je przed analiza.
+    const czysty = tekst
+      .replace(/<\?[\s\S]*?\?>/g, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<!DOCTYPE[\s\S]*?>/gi, '');
+    opiszXml(czysty);
+  }
   else opiszInne(tekst, typ);
 }
 
