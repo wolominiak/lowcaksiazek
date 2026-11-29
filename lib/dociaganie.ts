@@ -113,70 +113,23 @@ function czystyIsbn(isbn: string | null): string | null {
  * pewna. Falszywa cena na porownywarce cen podwaza jedyna rzecz,
  * dla ktorej ktokolwiek tu wchodzi.
  */
-function uprosc(t: string): string {
-  return t
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\u0142/g, 'l')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-function nazwiskaSie(a: string, b: string): boolean {
-  const slowa = (t: string) => new Set(uprosc(t).split(' ').filter((w) => w.length >= 3));
-  const x = slowa(a);
-  return [...slowa(b)].some((w) => x.has(w));
-}
-
-/**
- * Czy odpowiedz dotyczy TEJ ksiazki.
+/*
+ * SPRAWDZANIE ODPOWIEDZI SIEDZI W BAZIE, nie tutaj.
  *
- * Sprawdzane inaczej w zaleznosci od tego, o co pytalismy - bo API
- * odbija w kopercie to, co samo dostalo:
+ * Mialem tu wlasne porownanie autorow napisane obok istniejacego
+ * public.autor_pasuje() - i nie znalo ono reguly z punktu 2
+ * dokumentacji: jedna strona konkretna, druga zbiorowa to ROZNE
+ * ksiazki, a nie brak danych. Moja wersja laczyla po wspolnym slowie,
+ * wiec "Praca zbiorowa" pasowala do wszystkiego.
  *
- *  - pytanie po oid albo numerze: koperta niesie tytul I autora
- *    ZNALEZIONEGO produktu, wiec oba sa dowodem;
- *  - pytanie samym tytulem, BEZ autora: tytul w kopercie jest echem
- *    naszego i nie dowodzi niczego, ale "info" niesie autora produktu
- *    i to on rozstrzyga.
- *
- * Dlatego nigdy nie wysylamy tytulu RAZEM z autorem: wtedy oba pola
- * sa echem i nie zostaje nic do sprawdzenia. Tak wlasnie do
- * "Dziennika z wiezienia" Palikota weszlo 41 ofert "Przemiany" Kafki.
+ * Teraz odpowiedz ocenia public.odpowiedz_pasuje(), wywolywana przez
+ * dopisz_oferty_api PRZED zapisem - jedna implementacja, ustawiona
+ * tak, ze nie da sie jej ominac inna droga.
  */
-function toSamaKsiazka(
-  nasz: DoDociagniecia,
-  odp: OdpowiedzBB,
-  tytulJestEchem: boolean
-): boolean {
-  const naszAutor = (nasz.autor ?? '').trim();
-  const ichAutor = odp.autor.trim();
 
-  if (tytulJestEchem) {
-    // Zostaje sam autor. Bez niego nie ma czego porownac, wiec
-    // odrzucamy - lepiej mniej ofert niz oferty cudzej ksiazki.
-    if (!naszAutor || !ichAutor) return false;
-    return nazwiskaSie(naszAutor, ichAutor);
-  }
+type Wynik = { odp: OdpowiedzBB; tytulJestEchem: boolean };
 
-  const naszTytul = uprosc(nasz.tytul);
-  const ichTytul = uprosc(odp.tytul);
-  if (!ichTytul || !naszTytul) return false;
-
-  // Jeden tytul bywa skrocona wersja drugiego ("Chlopki" kontra
-  // "Chlopki. Opowiesc o naszych babkach"), ale musi to byc poczatek.
-  const zgodny =
-    ichTytul === naszTytul ||
-    ichTytul.startsWith(naszTytul) ||
-    naszTytul.startsWith(ichTytul);
-  if (!zgodny) return false;
-
-  if (naszAutor && ichAutor && !nazwiskaSie(naszAutor, ichAutor)) return false;
-  return true;
-}
-
-async function pobierz(k: DoDociagniecia): Promise<OdpowiedzBB | null> {
+async function pobierz(k: DoDociagniecia): Promise<Wynik | null> {
   /*
    * Trzy proby, od najpewniejszej. Kazda ma wlasny sposob sprawdzenia,
    * bo kazda inaczej wypelnia koperte odpowiedzi.
@@ -208,15 +161,9 @@ async function pobierz(k: DoDociagniecia): Promise<OdpowiedzBB | null> {
   for (const { parametry, tytulJestEchem } of proby) {
     const odp = await zapytajBuyboxPelne(parametry);
     if (odp.oferty.length === 0) continue;
-    if (!toSamaKsiazka(k, odp, tytulJestEchem)) {
-      console.warn(
-        'Dociaganie odrzucone, ksiazka', k.id, k.tytul,
-        '- pytalismy', JSON.stringify(parametry),
-        'a wrocilo:', odp.tytul || '(bez tytulu)', '/', odp.autor || '(bez autora)'
-      );
-      continue;
-    }
-    return odp;
+    // Oceny dokonuje baza przy zapisie - tutaj tylko oddajemy koperte
+    // razem z informacja, czy tytul w niej jest echem naszego pytania.
+    return { odp, tytulJestEchem };
   }
   return null;
 }
@@ -237,8 +184,9 @@ export async function dociagnijOferty(
 ): Promise<number> {
   if (!DOCIAGANIE_WLACZONE && !naZadanie) return 0;
   try {
-    const odp = await pobierz(k);
-    if (!odp) return 0;
+    const wynik = await pobierz(k);
+    if (!wynik) return 0;
+    const { odp, tytulJestEchem } = wynik;
     const oferty = odp.oferty;
 
     const baza = bazaSerwerowa();
@@ -250,6 +198,9 @@ export async function dociagnijOferty(
 
     const { data, error } = await baza.rpc('dopisz_oferty_api', {
       p_ksiazka: k.id,
+      p_tytul: odp.tytul,
+      p_autor: odp.autor,
+      p_tytul_echo: tytulJestEchem,
       p_oferty: oferty.map((o) => ({
         sklep: o.sklep,
         cena: o.cena,
@@ -264,7 +215,15 @@ export async function dociagnijOferty(
       console.error('Dociaganie ofert, ksiazka', k.id, '-', error.message);
       return 0;
     }
-    return Number(data ?? 0);
+    const ile = Number(data ?? 0);
+    if (ile === 0) {
+      console.warn(
+        'Dociaganie bez skutku, ksiazka', k.id, k.tytul,
+        '- koperta:', odp.tytul || '(bez tytulu)', '/', odp.autor || '(bez autora)',
+        tytulJestEchem ? '(tytul byl echem)' : ''
+      );
+    }
+    return ile;
   } catch (blad) {
     console.error('Dociaganie ofert, ksiazka', k.id, '-', blad);
     return 0;
