@@ -329,14 +329,43 @@ async function main() {
    *
    * Tabela jest juz trwala, ale to i tak zostaje: kolejka odtwarzana
    * z faktycznego stanu ofert naprawia KAZDY przerwany przebieg, nie
-   * tylko ten jeden przypadek. Kosztuje jedno przejscie po katalogu.
+   * tylko ten jeden przypadek.
+   *
+   * Idzie oknami po id. Jedno zapytanie na calosc - 212 tys. pozycji
+   * kontra 650 tys. ofert - przestalo sie miescic w limicie czasu
+   * i wywrocilo import Swiata Ksiazki juz PO scaleniu.
+   *
+   * Kursor siedzi w domknieciu, zeby ta petla mogla korzystac z tego
+   * samego mechanizmu zmniejszania porcji, co pozostale dwie.
    */
-  const { data: doNaprawy, error: bladNaprawy } = await baza!.rpc('napraw_liczniki');
-  if (bladNaprawy) {
-    console.error('BLAD NAPRAWY KOLEJKI:', bladNaprawy.message);
-    process.exit(1);
-  }
-  if ((doNaprawy ?? 0) > 0) {
+  let kursor = 0;
+  let doNaprawy = 0;
+
+  await wPorcjach('NAPRAWY KOLEJKI', PORCJA, startScal, async (limit) => {
+    const { data, error } = await baza!.rpc('napraw_liczniki_partia', {
+      p_od: kursor,
+      p_ile: limit,
+    });
+    if (error) return { wynik: null, blad: error.message };
+
+    const w = (data ?? [])[0] as
+      | { przejrzane: number; dopisane: number; pozostalo: number; ostatni: number | null }
+      | undefined;
+
+    if (!w || w.ostatni === null) return { wynik: { zrobione: 0, pozostalo: 0 }, blad: null };
+
+    kursor = w.ostatni;
+    doNaprawy += w.dopisane;
+
+    /*
+     * Zwracam PRZEJRZANE, nie dopisane. Partia, w ktorej wszystkie
+     * liczniki sie zgadzaly, dopisuje zero - a zero konczy petle.
+     * Reszta katalogu zostalaby niesprawdzona.
+     */
+    return { wynik: { zrobione: w.przejrzane, pozostalo: w.pozostalo }, blad: null };
+  });
+
+  if (doNaprawy > 0) {
     console.log(`  kolejka uzupelniona o ${doNaprawy} pozycji z przerwanych przebiegow`);
   }
   const razemPrzeliczone = await wPorcjach('PRZELICZANIA', PORCJA, startScal, async (limit) => {
