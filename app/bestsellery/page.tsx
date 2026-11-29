@@ -54,7 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
   // ze trafia do indeksu wlasnie w tej wersji.
   if (ksiazki.length === 0) {
     return {
-      title: 'Najpopularniejsze książki',
+      title: 'Bestsellery - książki, które się sprzedają',
       description:
         'Ranking liczony przejściami do księgarni. Zbieram dane - lista ' +
         'pojawi się, gdy będzie z czego ją zbudować.',
@@ -64,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 
   return {
-    title: 'Najpopularniejsze książki',
+    title: 'Bestsellery - książki, które się sprzedają',
     description:
       `Tytuły, które księgarnie oznaczają u siebie jako bestsellery, ` +
       `i te, do których najczęściej przechodzą nasi czytelnicy. ` +
@@ -79,7 +79,7 @@ export default async function Bestsellery() {
   return (
     <div className="py-4">
       <h1 className="display text-3xl font-semibold sm:text-4xl">
-        Najpopularniejsze
+        Bestsellery
       </h1>
 
       {ksiazki.length === 0 ? (
@@ -115,13 +115,6 @@ export default async function Bestsellery() {
         </div>
       ) : (
         <>
-          <p className="mt-2 max-w-[62ch]" style={{ color: 'var(--tekst-2)' }}>
-            Tytuły, które księgarnie oznaczają u siebie jako bestsellery,
-            i te, do których nasi czytelnicy najczęściej przechodzili do
-            sklepu w ciągu ostatnich {DNI} dni. Najnowsze wydania na górze.
-            Liczę oznaczenia sprzedażowe i prawdziwe przejścia, nie liczbę
-            wydań.
-          </p>
           <div className="mt-6">
             {ksiazki.map((k) => (
               <KartaKsiazki key={k.id} k={k} />

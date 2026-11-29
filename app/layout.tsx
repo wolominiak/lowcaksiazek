@@ -43,7 +43,7 @@ const FORMATY = [
 const DZIALY = [
   { adres: '/promocje',    podpis: 'Promocje' },
   { adres: '/nowosci',     podpis: 'Nowości' },
-  { adres: '/bestsellery', podpis: 'Najpopularniejsze' },
+  { adres: '/bestsellery', podpis: 'Bestsellery' },
   { adres: '/zapowiedzi',  podpis: 'Zapowiedzi' },
   { adres: '/autorzy',     podpis: 'Autorzy' },
   /*
