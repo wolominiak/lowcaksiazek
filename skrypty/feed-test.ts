@@ -103,6 +103,34 @@ const PRZYPADKI: Przypadek[] = [
     },
   },
   {
+    /*
+     * Oznaczenie bestsellera. Po imporcie TaniejKsiazki wyszlo zero
+     * oznaczen w calym katalogu, wiec trzeba bylo rozdzielic dwie
+     * mozliwosci: albo parser tego nie czyta, albo feed tego nie podaje.
+     * Ten test odpowiada za pierwsza.
+     */
+    nazwa: 'TaniaKsiazka: atrybut Bestseller czytany z kontenera <attrs>',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="https://taniaksiazka.pl/p/10" price="29.99">
+            <name>Chłopki</name>
+            <attrs>
+              <a name="EAN">9788324160846</a>
+              <a name="Autor">Joanna Kuciel-Frydryszak</a>
+              <a name="Bestseller">1</a>
+            </attrs>
+          </o></offers>`,
+    oczekiwane: { bestseller: true, autor: 'Joanna Kuciel-Frydryszak' },
+  },
+  {
+    nazwa: 'TaniaKsiazka: brak atrybutu Bestseller to nie bestseller',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="https://taniaksiazka.pl/p/11" price="29.99">
+            <name>Zwykla ksiazka</name>
+            <attrs><a name="EAN">9788324160853</a><a name="Autor">A B</a></attrs>
+          </o></offers>`,
+    oczekiwane: { bestseller: false },
+  },
+  {
     nazwa: 'EAN zamiast ISBN - feedy ze statiki.pl gubily tak 30-46% rekordow',
     klucz: 'taniaksiazka',
     xml: `<offers><o url="https://taniaksiazka.pl/p/9" price="22.00">

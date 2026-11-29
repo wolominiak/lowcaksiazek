@@ -63,14 +63,20 @@ export type Feed = {
    */
   tylkoOferty?: boolean;
   /**
-   * Gdzie szukac oznaczenia bestsellera, np. 'atrybut:Bestseller'.
+   * Gdzie szukac oznaczenia bestsellera, np. 'pole:Bestseller'.
    *
    * To jest prawdziwy sygnal sprzedazy - sklep wie, co mu schodzi -
    * i jedyny, jaki mamy od reki. Wlasny licznik przejsc jest
    * mocniejszy, bo opisuje naszych czytelnikow, ale potrzebuje
    * tygodni ruchu.
+   *
+   * UWAGA NA NAZEWNICTWO. Wpis z kontenera <attrs><a name="X"> to
+   * 'pole:X', a nie 'atrybut:X'. 'atrybut:' oznacza atrybut XML samego
+   * rekordu, jak ISBN w Audiotece. Pomylilem to raz i caly import
+   * TaniejKsiazki dal zero oznaczen, nie zglaszajac zadnego bledu -
+   * bo brak oznaczenia jest poprawnym stanem. Stad test w feed-test.
    */
-  bestseller?: string;
+  bestseller?: string | string[];
 };
 
 export const REJESTR: Record<string, Feed> = {
@@ -136,7 +142,7 @@ export const REJESTR: Record<string, Feed> = {
     url: 'https://cf-tk.statiki.pl/images/integracje/ads4books.xml',
     sklep: 'TaniaKsiazka.pl',
     format: 'auto',
-    bestseller: 'atrybut:Bestseller',
+    bestseller: ['pole:Bestseller', 'atrybut:Bestseller'],
     isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
