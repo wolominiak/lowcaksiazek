@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { after } from 'next/server';
-import { dociagnijOferty, wymagaOdswiezenia } from '@/lib/dociaganie';
+import { wymagaOdswiezenia } from '@/lib/dociaganie';
+import { Odswiezacz } from '@/components/Odswiezacz';
 import { baza } from '@/lib/supabase';
 import { zl, najnizszaCena, najwyzszaCena, odmianaOfert } from '@/lib/format';
 import { ZakladkiOfert } from '@/components/ZakladkiOfert';
@@ -201,34 +201,26 @@ export default async function StronaKsiazki({
   const grupy = pogrupuj(doWidoku);
 
   /*
-   * DOCIAGNIECIE OFERT Z API - PO WYSLANIU ODPOWIEDZI.
+   * DOCIAGNIECIE OFERT PRZY PIERWSZYM WEJSCIU.
    *
-   * Feedy daja ceny tylko tych ksiegarn, ktore publikuja pliki
-   * produktowe. API BUY.BOX zwraca oferty wszystkich ksiegarn
-   * partnera, ale kosztuje jedno zapytanie na ksiazke - przy 201
-   * tysiacach pozycji nie da sie tego robic hurtem.
+   * Strona renderuje sie natychmiast z tym, co mamy. Zaraz po jej
+   * wyswietleniu przegladarka prosi o odswiezenie, a gdy nowe oferty
+   * dojda, lista podmienia sie sama po 1-3 sekundach.
    *
-   * Dlatego odswiezamy tylko te ksiazki, ktore ktos naprawde oglada,
-   * i dopiero PO odpowiedzi: czytelnik dostaje strone natychmiast,
-   * a pelny komplet ofert widzi przy nastepnym wejsciu on albo ktos
-   * po nim. Ksiazki, ktorych nikt nie oglada, nie kosztuja nic.
+   * Stara wersja serwisu pobierala ceny PRZED pokazaniem strony:
+   * czytelnik czekal na odpowiedz partnera 600-2800 ms patrzac na
+   * pusta przegladarke, a cron podgrzewal cache wlasnie po to, zeby
+   * tego uniknac. Tutaj nie czeka nikt, a komplet ofert i tak jest
+   * przy PIERWSZYM wejsciu.
+   *
+   * Dlaczego nie after() po stronie serwera, jak bylo wczesniej:
+   * tamto dzialalo juz po wyslaniu odpowiedzi, wiec swieze oferty
+   * widzial dopiero NASTEPNY odwiedzajacy.
    */
-  if (wymagaOdswiezenia({
+  const doOdswiezenia = wymagaOdswiezenia({
     apiSprawdzone: k.api_sprawdzone,
     klikniete: k.klikniete,
-  })) {
-    after(async () => {
-      await dociagnijOferty({
-        id: k.id,
-        isbn: k.isbn,
-        tytul: k.tytul,
-        autor: k.autor_tekst,
-        bbOid: k.bb_oid,
-        apiSprawdzone: k.api_sprawdzone,
-        klikniete: k.klikniete,
-      });
-    });
-  }
+  });
 
   return (
     <article className="py-4">
@@ -315,6 +307,8 @@ export default async function StronaKsiazki({
           )}
         </div>
       </div>
+
+      {doOdswiezenia ? <Odswiezacz slug={k.slug} /> : null}
 
       <ZakladkiOfert grupy={grupy} />
 
