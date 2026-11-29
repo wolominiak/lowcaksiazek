@@ -62,6 +62,15 @@ export type Feed = {
    * Katalog buduja feedy Z AUTOREM: Publio, TaniaKsiazka, Gandalf.
    */
   tylkoOferty?: boolean;
+  /**
+   * Gdzie szukac oznaczenia bestsellera, np. 'atrybut:Bestseller'.
+   *
+   * To jest prawdziwy sygnal sprzedazy - sklep wie, co mu schodzi -
+   * i jedyny, jaki mamy od reki. Wlasny licznik przejsc jest
+   * mocniejszy, bo opisuje naszych czytelnikow, ale potrzebuje
+   * tygodni ruchu.
+   */
+  bestseller?: string;
 };
 
 export const REJESTR: Record<string, Feed> = {
@@ -127,6 +136,7 @@ export const REJESTR: Record<string, Feed> = {
     url: 'https://cf-tk.statiki.pl/images/integracje/ads4books.xml',
     sklep: 'TaniaKsiazka.pl',
     format: 'auto',
+    bestseller: 'atrybut:Bestseller',
     isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
@@ -454,6 +464,8 @@ export type Oferta = {
   format: Format;
   cena: number;
   cenaKatalogowa: number | null;
+  /** Oznaczona przez ksiegarnie jako bestseller. */
+  bestseller: boolean;
   url: string;
   tytul: string;
   autor: string;
@@ -565,6 +577,18 @@ export function zRekordu(
    * feedow tego pola nie podaje. Empik podaje old_price, i to jest
    * pierwsze realne zrodlo procentu przeceny na stronie.
    */
+  /*
+   * Oznaczenie bestsellera. Przyjmujemy kilka zapisow, bo nie wiemy,
+   * ktorego uzywa feed - "1", "tak", "true", "Y". Pusta wartosc
+   * i "0" znacza brak.
+   */
+  const bestsellerSurowy = f.bestseller
+    ? wezWedlug(o, pola, f.bestseller).trim().toLowerCase()
+    : '';
+  const bestseller =
+    bestsellerSurowy !== '' &&
+    ['1', 'tak', 'true', 'y', 'yes', 't'].includes(bestsellerSurowy);
+
   const bazowa = parseFloat(
     ((o.atrybuty.price_base || o.atrybuty.old_price) ?? '').replace(',', '.')
   );
@@ -590,6 +614,7 @@ export function zRekordu(
       format,
       cena: Math.round(cena * 100) / 100,
       cenaKatalogowa: Number.isFinite(bazowa) && bazowa > 0 ? Math.round(bazowa * 100) / 100 : null,
+      bestseller,
       url,
       tytul,
       autor,
