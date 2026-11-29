@@ -15,13 +15,37 @@ function poczatek(wartosc: string | undefined, ile = 12): string {
   return wartosc.slice(0, ile) + '... (' + wartosc.length + ' znaków)';
 }
 
-export async function GET() {
+export async function GET(zadanie: Request) {
+  /*
+   * Ochrona endpointu.
+   *
+   * Gdy STAN_KLUCZ jest ustawiony, adres musi go podac: /stan?k=...
+   * Gdy nie jest - endpoint dziala, ale mowi o tym wprost. Wolalem
+   * narzedzie dzialajace z ostrzezeniem niz zamkniete akurat wtedy,
+   * gdy jest potrzebne, czyli przy zepsutym wdrozeniu.
+   */
+  const oczekiwany = process.env.STAN_KLUCZ;
+  const podany = new URL(zadanie.url).searchParams.get('k');
+
+  if (oczekiwany && podany !== oczekiwany) {
+    return new Response('Nie znaleziono', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
+
   const linie: string[] = [];
   const dodaj = (s = '') => linie.push(s);
 
   dodaj('STAN APLIKACJI - ' + new Date().toISOString());
   dodaj('='.repeat(62));
   dodaj();
+
+  if (!process.env.STAN_KLUCZ) {
+    dodaj('UWAGA: ta strona jest otwarta dla wszystkich.');
+    dodaj('Ustaw zmienna STAN_KLUCZ, a bedzie wymagac /stan?k=...');
+    dodaj();
+  }
 
   dodaj('--- SRODOWISKO ---');
   dodaj('Node                 : ' + process.version);
