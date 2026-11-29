@@ -7,8 +7,8 @@
  * Przebieg:
  *   1. pobranie i parsowanie feedu strumieniowo
  *   2. zapis do tabeli przejsciowej import_oferty, partiami
- *   3. jedno wywolanie scal_import(zrodlo), ktore laczy wszystko
- *      z katalogiem w jednej transakcji
+ *   3. scalanie z katalogiem PARTIAMI, w petli, bo jedno wywolanie
+ *      przy 84 tysiacach wierszy przekracza limit czasu instrukcji
  *
  * --probny parsuje i liczy, ale NIE zapisuje nic.
  *
@@ -155,19 +155,102 @@ async function main() {
     process.exit(2);
   }
 
-  /* ---------- scalanie ---------- */
+  /* ---------- scalanie PARTIAMI ---------- */
+  /*
+   * Dlaczego partiami, a nie jednym wywolaniem.
+   *
+   * Pelne Publio to 84 666 ofert. Jedno wywolanie scalajace przekroczylo
+   * limit czasu instrukcji: "canceling statement due to statement
+   * timeout". Podnoszenie limitu bylo zla droga - nawet gdyby baza
+   * pozwolila liczyc dziesiec minut, zadanie HTTP i tak zostaloby
+   * zerwane po drodze. Dzielimy wiec prace na porcje i wolamy je
+   * w petli. Wtedy wielkosc feedu przestaje miec znaczenie: 80 tysiecy
+   * ofert i dwa miliony przechodza tak samo, tylko dluzej.
+   */
   console.log('\n--- SCALANIE Z KATALOGIEM ---');
   const startScal = Date.now();
-  const { data, error } = await baza!.rpc('scal_import', { p_zrodlo: ZRODLO });
 
-  if (error) {
-    console.error('BLAD SCALANIA:', error.message);
+  // Moment odciecia dla gaszenia ofert, ktorych juz nie ma w feedzie.
+  // Musi byc sprzed pierwszej porcji, bo to ona nadaje pole "zebrano".
+  const momentStartu = new Date().toISOString();
+
+  const PORCJA = Number(arg.get('porcja') ?? 5000);
+  let razemPrzerobione = 0;
+  let obieg = 0;
+
+  for (;;) {
+    const { data, error } = await baza!.rpc('scal_partia', {
+      p_zrodlo: ZRODLO,
+      p_limit: PORCJA,
+    });
+
+    if (error) {
+      console.error('BLAD SCALANIA:', error.message);
+      process.exit(1);
+    }
+
+    const wiersz = (data ?? [])[0] as { przerobione: number; pozostalo: number } | undefined;
+    if (!wiersz) break;
+
+    razemPrzerobione += wiersz.przerobione;
+    obieg++;
+
+    if (wiersz.przerobione > 0) {
+      console.log(
+        `  porcja ${String(obieg).padStart(3)}: ${String(wiersz.przerobione).padStart(6)} wierszy, ` +
+        `zostalo ${String(wiersz.pozostalo).padStart(7)}  (${sekundy(startScal)})`
+      );
+    }
+
+    if (wiersz.pozostalo === 0 || wiersz.przerobione === 0) break;
+  }
+
+  console.log(`  scalonych wierszy: ${razemPrzerobione}`);
+
+  /* ---------- przeliczenie pozycji, tez partiami ---------- */
+  console.log('\n--- PRZELICZANIE POZYCJI I HISTORIA CEN ---');
+  let razemPrzeliczone = 0;
+  obieg = 0;
+
+  for (;;) {
+    const { data, error } = await baza!.rpc('przelicz_partie', { p_limit: PORCJA });
+
+    if (error) {
+      console.error('BLAD PRZELICZANIA:', error.message);
+      process.exit(1);
+    }
+
+    const wiersz = (data ?? [])[0] as { przeliczone: number; pozostalo: number } | undefined;
+    if (!wiersz || wiersz.przeliczone === 0) break;
+
+    razemPrzeliczone += wiersz.przeliczone;
+    obieg++;
+    console.log(
+      `  porcja ${String(obieg).padStart(3)}: ${String(wiersz.przeliczone).padStart(6)} pozycji, ` +
+      `zostalo ${String(wiersz.pozostalo).padStart(7)}  (${sekundy(startScal)})`
+    );
+
+    if (wiersz.pozostalo === 0) break;
+  }
+
+  console.log(`  przeliczonych pozycji: ${razemPrzeliczone}`);
+
+  /* ---------- domkniecie ---------- */
+  console.log('\n--- DOMKNIECIE ---');
+  const { data: koniec, error: bladKonca } = await baza!.rpc('scal_zakoncz', {
+    p_zrodlo: ZRODLO,
+    p_od: momentStartu,
+  });
+
+  if (bladKonca) {
+    console.error('BLAD DOMKNIECIA:', bladKonca.message);
     process.exit(1);
   }
 
-  for (const w of (data ?? []) as { etap: string; ile: number }[]) {
+  for (const w of (koniec ?? []) as { etap: string; ile: number }[]) {
     console.log(`  ${w.etap.padEnd(34)} ${String(w.ile).padStart(8)}`);
   }
+
   console.log(`\nscalanie: ${sekundy(startScal)}, calosc: ${sekundy(start)}`);
 }
 
