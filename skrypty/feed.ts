@@ -71,6 +71,7 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
     po_tytule: 0,
     bez_ceny: 0,
     bez_identyfikacji: 0,
+    nie_ksiazka: 0,
   };
   const przyklady: Oferta[] = [];
   const odrzucone: Wezel[] = [];

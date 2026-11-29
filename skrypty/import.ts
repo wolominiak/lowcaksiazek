@@ -91,7 +91,7 @@ async function main() {
     process.exit(1);
   }
 
-  const stat = { przejrzanych: 0, ofert: 0, po_isbn: 0, po_tytule: 0, bez_ceny: 0, bez_identyfikacji: 0 };
+  const stat = { przejrzanych: 0, ofert: 0, po_isbn: 0, po_tytule: 0, bez_ceny: 0, bez_identyfikacji: 0, nie_ksiazka: 0 };
   let bufor: Record<string, unknown>[] = [];
   let zapisanych = 0;
 

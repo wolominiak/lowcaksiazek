@@ -49,6 +49,40 @@ export type Feed = {
 };
 
 export const REJESTR: Record<string, Feed> = {
+  /*
+   * Feedy z panelu BUY.BOX. Wszystkie maja ten sam uklad:
+   * <offers><o id url price avail><cat><name><imgs><desc><attrs>.
+   *
+   * EAN PRZED ISBN - swiadomie. W feedzie Empika pole ISBN niesie
+   * stary numer dziesieciocyfrowy ("83-7384-234-9"), a przy plytach
+   * zupelny smiec ("73050-2"); prawdziwy numer wydania siedzi w EAN
+   * i ma pokrycie 100 procent wobec 88 procent dla ISBN.
+   *
+   * Autora te feedy nie podaja wcale - dlatego 'brak'. Laczenie
+   * idzie po numerze, co i tak jest pewniejsze niz po tytule.
+   */
+  empik: {
+    url: 'https://get.feedink.com/e6ed5dacbfe60a3ea12e24759d7d5647',
+    sklep: 'Empik',
+    format: 'auto',
+    isbn: ['atrybut:EAN', 'pole:EAN', 'atrybut:ISBN', 'pole:ISBN'],
+    autor: 'brak',
+  },
+  'swiatksiazki-bb-ksiazka': {
+    url: 'https://www.swiatksiazki.pl/media/sample/a732b918/bb/bb-ksiazka.xml',
+    sklep: 'swiatksiazki.pl',
+    format: 'papier',
+    isbn: ['atrybut:EAN', 'pole:EAN', 'atrybut:ISBN', 'pole:ISBN'],
+    autor: 'brak',
+  },
+  'swiatksiazki-bb-ebook': {
+    url: 'https://www.swiatksiazki.pl/media/sample/a732b918/bb/bb-ebook.xml',
+    sklep: 'swiatksiazki.pl',
+    format: 'ebook',
+    isbn: ['atrybut:EAN', 'pole:EAN', 'atrybut:ISBN', 'pole:ISBN'],
+    autor: 'brak',
+  },
+
   'woblink-ebook': {
     url: 'https://woblink.com/ads4books.xml',
     sklep: 'Woblink.com',
@@ -409,12 +443,62 @@ export type Oferta = {
   sposob: SposobDopasowania;
 };
 
-export type Odrzucenie = 'bez_ceny' | 'bez_identyfikacji' | null;
+export type Odrzucenie = 'bez_ceny' | 'bez_identyfikacji' | 'nie_ksiazka' | null;
 
 /** Jak dana oferta bedzie laczona z katalogiem. */
 export type SposobDopasowania = 'isbn' | 'tytul_autor';
 
 /** Zamienia jeden rekord XML na oferte albo mowi, dlaczego jej nie ma. */
+/**
+ * Czy ta kategoria opisuje ksiazke.
+ *
+ * Feedy duzych sklepow zawieraja CALY asortyment. W feedzie Empika
+ * trzeci rekord to plyta Kitaro w kategorii "Muzyka > Nowe brzmienia",
+ * a w TaniaKsiazka byly puzzle i breloki - 11 535 sztuk trafilo
+ * do katalogu z wlasnymi stronami ksiazek.
+ *
+ * Kategoria podana przez sklep jest faktem, a nie zgadywaniem po
+ * tytule. Odrzucamy po niej, zanim cokolwiek wejdzie do bazy.
+ */
+const DZIALY_NIEKSIAZKOWE = [
+  'muzyka', 'film', 'gry', 'zabawki', 'elektronika', 'agd',
+  'papiernicze', 'galanteria', 'uprawa', 'dom i ogrod', 'sport',
+  'kosmetyki', 'zdrowie i uroda', 'moda', 'bilety', 'prezenty',
+  'puzzle', 'klocki', 'artykuly',
+];
+
+export function toKsiazka(kategoria: string): boolean {
+  const k = kategoria.toLowerCase().trim();
+  if (!k) return true; // brak kategorii nie jest dowodem winy
+
+  // Bierzemy PIERWSZY czlon sciezki - to on mowi o dziale sklepu.
+  // "Ksiazki > Sztuka > Malarstwo" kontra "Muzyka > Nowe brzmienia".
+  const dzial = k.split(/[>\/|]/)[0].trim();
+  if (dzial.startsWith('ksia') || dzial.startsWith('ebook') ||
+      dzial.startsWith('audiobook') || dzial.startsWith('podreczniki') ||
+      dzial.startsWith('literatura') || dzial.startsWith('komiks')) {
+    return true;
+  }
+  return !DZIALY_NIEKSIAZKOWE.some((z) => dzial.includes(z));
+}
+
+/**
+ * Tytul oczyszczony z dopisku marketingowego.
+ *
+ * Swiat Ksiazki dokleja do KAZDEGO tytulu "| Odbior w ksiegarni za
+ * 0 zl lub bezplatna wysylka od 149 zl". Bez usuniecia tego tekst
+ * trafia do naglowka strony, do wyniku Google i do adresu pozycji.
+ *
+ * Ucinamy tylko wtedy, gdy ogon wyglada na reklame - tytul moze
+ * zawierac kreske pionowa z wlasnych powodow.
+ */
+const OGON_REKLAMOWY = /\s*\|\s*(odbi[oó]r|bezp[lł]atna|darmowa|gratis|promocj|wysy[lł]k|rabat|najta|sprawd[zź]|kup\s)/i;
+
+export function bezOgonaReklamowego(tytul: string): string {
+  const m = tytul.match(OGON_REKLAMOWY);
+  return m ? tytul.slice(0, m.index).trim() : tytul;
+}
+
 export function zRekordu(
   o: Wezel,
   f: Feed,
@@ -439,8 +523,12 @@ export function zRekordu(
     f.format === 'auto' ? rozpoznajFormat(url, `${kategoria} ${wskazowka}`, pola) : f.format;
 
   // Autorzy bywaja rozdzieleni kreska - bierzemy pierwszego.
-  const tytul = oczyscTytul(
-    f.tytul ? wezWedlug(o, pola, f.tytul) : (dziecko(o, 'name')?.tekst ?? '')
+  if (!toKsiazka(kategoria)) {
+    return { oferta: null, powod: 'nie_ksiazka' };
+  }
+
+  const tytul = bezOgonaReklamowego(
+    oczyscTytul(f.tytul ? wezWedlug(o, pola, f.tytul) : (dziecko(o, 'name')?.tekst ?? ''))
   );
 
   const autorSurowy = odkodujEncje(wezWedlug(o, pola, f.autor));
@@ -452,7 +540,15 @@ export function zRekordu(
     : (dziecko(dziecko(o, 'imgs') ?? { nazwa: '', atrybuty: {}, tekst: '', dzieci: [] }, 'main')
         ?.atrybuty.url ?? '');
 
-  const bazowa = parseFloat((o.atrybuty.price_base ?? '').replace(',', '.'));
+  /*
+   * Cena katalogowa. Dotad bralismy wylacznie price_base i w CALEJ
+   * bazie nie bylo ani jednej wartosci - zaden z dotychczasowych
+   * feedow tego pola nie podaje. Empik podaje old_price, i to jest
+   * pierwsze realne zrodlo procentu przeceny na stronie.
+   */
+  const bazowa = parseFloat(
+    ((o.atrybuty.price_base || o.atrybuty.old_price) ?? '').replace(',', '.')
+  );
 
   /*
    * Bez numeru da sie zyc, bez tytulu i autora nie.
