@@ -1,6 +1,6 @@
 import { baza, brakiKonfiguracji, konfiguracjaOk } from '@/lib/supabase';
 import { BUYBOX_ID, zapytajBuybox } from '@/lib/buybox';
-import { SWIEZOSC_GODZIN, dociagnijOferty } from '@/lib/dociaganie';
+import { SWIEZOSC_GODZIN, dociagnijOferty, DOCIAGANIE_WLACZONE } from '@/lib/dociaganie';
 
 /**
  * Strona diagnostyczna: lowcaksiazek.pl/stan
@@ -72,6 +72,8 @@ export async function GET(zadanie: Request) {
    */
   dodaj('--- DOCIAGANIE OFERT Z BUY.BOX ---');
   dodaj('Identyfikator wydawcy     : ' + (BUYBOX_ID || 'BRAK'));
+  dodaj('Dociaganie przy wejsciach : ' +
+        (DOCIAGANIE_WLACZONE ? 'WLACZONE' : 'wylaczone (DOCIAGANIE=1 wlacza)'));
   dodaj('Odswiezanie co            : ' + SWIEZOSC_GODZIN + ' h');
   const kluczSerwerowy = !!process.env.SUPABASE_KLUCZ_SERWEROWY;
   dodaj('Klucz serwerowy do zapisu : ' + (kluczSerwerowy ? 'jest' : 'BRAK'));
@@ -126,11 +128,13 @@ export async function GET(zadanie: Request) {
       dodaj('Dociaganie na zadanie     : ' + k.tytul);
       dodaj('  ofert przed            : ' + k.ofert);
       const start = Date.now();
+      // naZadanie = true: diagnostyka dziala nawet przy wylaczonym
+      // dociaganiu, bo sluzy wlasnie do sprawdzania, czy mozna je wlaczyc.
       const dopisanych = await dociagnijOferty({
         id: k.id, isbn: k.isbn, tytul: k.tytul,
         autor: k.autor_tekst, bbOid: k.bb_oid,
         cenySprawdzone: k.ceny_sprawdzone,
-      });
+      }, true);
       dodaj('  dopisanych ofert       : ' + dopisanych + ' w ' + (Date.now() - start) + ' ms');
       const { data: po } = await baza
         .from('ksiazki').select('ofert, cena_min').eq('id', k.id).maybeSingle();

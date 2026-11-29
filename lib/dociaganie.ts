@@ -21,6 +21,21 @@ import { bazaSerwerowa } from './supabase';
  * odpowiedzi. Ksiazki, ktorych nikt nie oglada, nie kosztuja nic.
  */
 
+/**
+ * WYLACZNIK AWARYJNY.
+ *
+ * Wlaczone dociaganie dopisalo do "Dziennika z wiezienia" Palikota
+ * 41 ofert "Przemiany" Kafki po 3,30 zl - przy zapytaniu po NUMERZE
+ * ISBN, czyli ta sciezka, ktora miala byc pewna. Potwierdzone
+ * klinieciem: link prowadzil do Kafki.
+ *
+ * Falszywa cena na porownywarce cen jest gorsza niz brak ceny, wiec
+ * dociaganie stoi, dopoki nie bedzie potrafilo sprawdzic, CO wrocilo.
+ * Wlaczenie: zmienna srodowiskowa DOCIAGANIE=1 - swiadomie wymaga
+ * decyzji, a nie samego wdrozenia.
+ */
+export const DOCIAGANIE_WLACZONE = process.env.DOCIAGANIE === '1';
+
 /** Jak dlugo oferty z API uznajemy za swieze. */
 export const SWIEZOSC_GODZIN = 12;
 
@@ -34,6 +49,7 @@ export type DoDociagniecia = {
 };
 
 export function wymagaOdswiezenia(k: { cenySprawdzone: string | null }): boolean {
+  if (!DOCIAGANIE_WLACZONE) return false;
   if (!k.cenySprawdzone) return true;
   const wiek = Date.now() - new Date(k.cenySprawdzone).getTime();
   return wiek > SWIEZOSC_GODZIN * 3600_000;
@@ -87,7 +103,11 @@ async function pobierz(k: DoDociagniecia): Promise<OfertaBB[]> {
  * okazalo sie zle, calosc cofa jedno polecenie w bazie, nie ruszajac
  * ofert z feedow.
  */
-export async function dociagnijOferty(k: DoDociagniecia): Promise<number> {
+export async function dociagnijOferty(
+  k: DoDociagniecia,
+  naZadanie = false
+): Promise<number> {
+  if (!DOCIAGANIE_WLACZONE && !naZadanie) return 0;
   try {
     const oferty = await pobierz(k);
     if (oferty.length === 0) return 0;
