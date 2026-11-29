@@ -152,6 +152,22 @@ const PRZYPADKI: Przypadek[] = [
     oczekiwane: { tytul: 'Opowiastki familijne (1) i dalszy ciag' },
   },
   {
+    nazwa: 'Audioteka: pusty atrybut ISBN, ale tytul i autor sa - laczymy po nich',
+    klucz: 'audioteka',
+    xml: `<offers><o id="dzienniki-gwiazdowe" url="https://audioteka.com/pl/a/x" price="22.90" ISBN="">
+            <name>Dzienniki gwiazdowe</name>
+            <attrs><a name="Autor">Stanisław Lem</a><a name="Lektor">Ktoś</a></attrs>
+          </o></offers>`,
+    oczekiwane: {
+      isbn: '',
+      sposob: 'tytul_autor',
+      zewnId: 'dzienniki-gwiazdowe',
+      tytul: 'Dzienniki gwiazdowe',
+      autor: 'Stanisław Lem',
+      format: 'audiobook',
+    },
+  },
+  {
     nazwa: 'Format auto: mp3 wygrywa z kategoria zawierajaca "ebook"',
     klucz: 'dadada',
     xml: `<offers><o url="https://dadada.pl/p/7" price="19.99">
@@ -167,11 +183,17 @@ type Odrzucenie = { nazwa: string; klucz: keyof typeof REJESTR; xml: string; pow
 
 const ODRZUCENIA: Odrzucenie[] = [
   {
-    nazwa: 'Rekord bez ISBN jest pomijany',
+    nazwa: 'Bez numeru, bez tytulu i bez autora - odrzucone',
     klucz: 'taniaksiazka',
-    xml: `<offers><o url="u" price="10"><name>Bez numeru</name>
-            <attrs><a name="Autor">A B</a></attrs></o></offers>`,
-    powod: 'bez_isbn',
+    xml: `<offers><o url="u" price="10"><attrs></attrs></o></offers>`,
+    powod: 'bez_identyfikacji',
+  },
+  {
+    nazwa: 'Bez numeru i bez autora, sam tytul - odrzucone (blad Ciern/Zarski)',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="u" price="10"><name>Cierń</name>
+            <attrs></attrs></o></offers>`,
+    powod: 'bez_identyfikacji',
   },
   {
     nazwa: 'Rekord z cena zero jest pomijany',
@@ -185,7 +207,7 @@ const ODRZUCENIA: Odrzucenie[] = [
     klucz: 'taniaksiazka',
     xml: `<offers><o url="u" price="10"><name>Zly numer</name>
             <attrs><a name="ISBN">12345</a></attrs></o></offers>`,
-    powod: 'bez_isbn',
+    powod: 'bez_identyfikacji',
   },
 ];
 

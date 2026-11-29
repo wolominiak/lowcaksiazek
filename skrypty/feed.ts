@@ -64,7 +64,14 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
   }
   console.log(`Odpowiedz po ${Date.now() - start} ms\n`);
 
-  const stat = { przejrzanych: 0, ofert: 0, bez_isbn: 0, bez_ceny: 0 };
+  const stat = {
+    przejrzanych: 0,
+    ofert: 0,
+    po_isbn: 0,
+    po_tytule: 0,
+    bez_ceny: 0,
+    bez_identyfikacji: 0,
+  };
   const przyklady: Oferta[] = [];
   const odrzucone: Wezel[] = [];
   const ileOdrzuconych = Number(argumenty.get('odrzucone') ?? 0);
@@ -74,12 +81,12 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
     const { oferta, powod } = zRekordu(rekord, f, klucz);
     if (oferta) {
       stat.ofert++;
+      if (oferta.sposob === 'isbn') stat.po_isbn++;
+      else stat.po_tytule++;
       if (przyklady.length < ile) przyklady.push(oferta);
     } else if (powod) {
       stat[powod]++;
-      if (powod === 'bez_isbn' && odrzucone.length < ileOdrzuconych) {
-        odrzucone.push(rekord);
-      }
+      if (odrzucone.length < ileOdrzuconych) odrzucone.push(rekord);
     }
     if (stat.przejrzanych >= ile * 5 && przyklady.length >= ile) break;
   }
@@ -89,26 +96,29 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
     console.log('>>> feed zmienil strukture. Sprawdz mapowanie w lib/feedy.ts.');
   } else {
     console.log(
-      kropki('ISBN', 15) + kropki('FORMAT', 11) + kropki('CENA', 10) +
-      kropki('TYTUL', 24) + 'AUTOR'
+      kropki('ISBN', 15) + kropki('JAK', 6) + kropki('FORMAT', 11) +
+      kropki('CENA', 10) + kropki('TYTUL', 22) + 'AUTOR'
     );
     console.log('-'.repeat(74));
     for (const o of przyklady) {
       console.log(
-        kropki(o.isbn, 15) +
+        kropki(o.isbn || '-', 15) +
+        kropki(o.sposob === 'isbn' ? 'isbn' : 'tyt+a', 6) +
         kropki(o.format, 11) +
         kropki(o.cena.toFixed(2) + ' zl', 10) +
-        kropki(o.tytul || '(brak)', 24) +
+        kropki(o.tytul || '(brak)', 22) +
         kropki(o.autor || '(brak)', 20)
       );
     }
   }
 
   console.log();
-  console.log(`przejrzanych rekordow: ${stat.przejrzanych}`);
-  console.log(`ofert poprawnych     : ${stat.ofert}`);
-  console.log(`odrzuconych bez ISBN : ${stat.bez_isbn}`);
-  console.log(`odrzuconych bez ceny : ${stat.bez_ceny}`);
+  console.log(`przejrzanych rekordow     : ${stat.przejrzanych}`);
+  console.log(`ofert poprawnych          : ${stat.ofert}`);
+  console.log(`  - laczone po ISBN       : ${stat.po_isbn}`);
+  console.log(`  - po tytule i autorze   : ${stat.po_tytule}`);
+  console.log(`odrzucone bez ceny        : ${stat.bez_ceny}`);
+  console.log(`odrzucone bez identyfikacji: ${stat.bez_identyfikacji}  (brak numeru ORAZ brak tytulu lub autora)`);
 
   /*
    * Podglad odrzuconych.
@@ -118,7 +128,7 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
    * Wtedy poprawka mapowania jest faktem, a nie przypuszczeniem.
    */
   if (odrzucone.length > 0) {
-    console.log('\n--- ODRZUCONE BEZ ISBN: co te rekordy maja w srodku ---');
+    console.log('\n--- ODRZUCONE: co te rekordy maja w srodku ---');
     for (const [nr, rekord] of odrzucone.entries()) {
       const pola = zbierzPola(rekord);
       console.log(`\n[${nr + 1}] ${dziecko(rekord, 'name')?.tekst.slice(0, 60) ?? '(bez nazwy)'}`);

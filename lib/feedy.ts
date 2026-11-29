@@ -387,7 +387,16 @@ export function wyciagnijIsbn(surowy: string): string {
 }
 
 export type Oferta = {
+  /**
+   * Moze byc PUSTY. Audioteka ma atrybut ISBN, ale w dwoch trzecich
+   * rekordow nie wypelnia go wcale - a sa to pozycje w rodzaju
+   * "Dzienniki gwiazdowe" Lema, czyli dokladnie to, czego ludzie
+   * szukaja. Takie oferty dopasowujemy po tytule I autorze razem
+   * (funkcja mozna_scalic w bazie), nigdy po samym tytule.
+   */
   isbn: string;
+  /** Staly identyfikator oferty po stronie sklepu, gdy go podaje. */
+  zewnId: string;
   sklep: string;
   format: Format;
   cena: number;
@@ -397,9 +406,13 @@ export type Oferta = {
   autor: string;
   okladka: string;
   zrodlo: string;
+  sposob: SposobDopasowania;
 };
 
-export type Odrzucenie = 'bez_isbn' | 'bez_ceny' | null;
+export type Odrzucenie = 'bez_ceny' | 'bez_identyfikacji' | null;
+
+/** Jak dana oferta bedzie laczona z katalogiem. */
+export type SposobDopasowania = 'isbn' | 'tytul_autor';
 
 /** Zamienia jeden rekord XML na oferte albo mowi, dlaczego jej nie ma. */
 export function zRekordu(
@@ -410,7 +423,6 @@ export function zRekordu(
   const pola = zbierzPola(o);
 
   const isbn = wyciagnijIsbn(wezWedlug(o, pola, f.isbn));
-  if (!isbn) return { oferta: null, powod: 'bez_isbn' };
 
   const surowaCena = f.cena
     ? wezWedlug(o, pola, f.cena)
@@ -420,18 +432,20 @@ export function zRekordu(
 
   const url = f.urlProduktu ? wezWedlug(o, pola, f.urlProduktu) : (o.atrybuty.url ?? '');
 
+
   const kategoria = dziecko(o, 'cat')?.tekst ?? '';
   const wskazowka = f.formatZnacznik ? wezWedlug(o, pola, f.formatZnacznik) : '';
   const format =
     f.format === 'auto' ? rozpoznajFormat(url, `${kategoria} ${wskazowka}`, pola) : f.format;
 
   // Autorzy bywaja rozdzieleni kreska - bierzemy pierwszego.
-  const autorSurowy = odkodujEncje(wezWedlug(o, pola, f.autor));
-  const autor = autorSurowy.split('|').map((x) => x.trim()).filter(Boolean)[0] ?? '';
-
   const tytul = oczyscTytul(
     f.tytul ? wezWedlug(o, pola, f.tytul) : (dziecko(o, 'name')?.tekst ?? '')
   );
+
+  const autorSurowy = odkodujEncje(wezWedlug(o, pola, f.autor));
+  const autor = autorSurowy.split('|').map((x) => x.trim()).filter(Boolean)[0] ?? '';
+
 
   const okladka = f.okladka
     ? wezWedlug(o, pola, f.okladka)
@@ -440,9 +454,23 @@ export function zRekordu(
 
   const bazowa = parseFloat((o.atrybuty.price_base ?? '').replace(',', '.'));
 
+  /*
+   * Bez numeru da sie zyc, bez tytulu i autora nie.
+   *
+   * Dopasowanie po samym tytule jest zakazane - to bylo zrodlo bledu
+   * Ciern/Zarski, gdzie dwie rozne ksiazki o tym samym tytule
+   * zlaly sie w jedna. Potrzebujemy wiec albo numeru, albo tytulu
+   * I autora razem.
+   */
+  if (!isbn && (!tytul || !autor)) {
+    return { oferta: null, powod: 'bez_identyfikacji' };
+  }
+
   return {
     oferta: {
       isbn,
+      zewnId: (o.atrybuty.id ?? '').trim(),
+      sposob: isbn ? 'isbn' : 'tytul_autor',
       sklep: f.sklep,
       format,
       cena: Math.round(cena * 100) / 100,
