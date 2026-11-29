@@ -177,9 +177,12 @@ export async function GET(zadanie: Request) {
       dodaj('  ofert po               : ' + (n?.ofert ?? '?'));
       dodaj('  najtaniej po           : ' + (n?.cena_min ?? '?'));
       if (dopisanych === 0) {
-        dodaj('  >>> ZERO. Zajrzyj do dziennika funkcji w panelu Vercela -');
-        dodaj('  >>> blad zapisu jest tam wypisany z trescia.');
+        dodaj('  >>> ZERO. Albo API nie zna tego numeru ISBN, albo zwrocilo');
+        dodaj('  >>> inny produkt i sprawdzenie go odrzucilo. Powod jest');
+        dodaj('  >>> wypisany w dzienniku funkcji w panelu Vercela.');
       }
+      dodaj('  (pytamy WYLACZNIE numerem ISBN - przy zapytaniu tytulem API');
+      dodaj('   odbija nasz wlasny tytul i sprawdzenie traci sens)');
     }
   } else {
     dodaj('Dociaganie na zadanie     : dopisz ?dociagnij=SLUG-KSIAZKI');

@@ -131,20 +131,38 @@ function toSamaKsiazka(nasz: DoDociagniecia, odp: OdpowiedzBB): boolean {
  * przechodzi przez toSamaKsiazka().
  */
 async function pobierz(k: DoDociagniecia): Promise<OdpowiedzBB | null> {
+  /*
+   * TYLKO ZAPYTANIA PO IDENTYFIKATORZE. Tytul odpada calkowicie.
+   *
+   * Przy zapytaniu z parametrem "name" API ODBIJA nasz wlasny tytul
+   * w kopercie odpowiedzi - wiec sprawdzenie porownuje nasza nazwe
+   * z nasza nazwa i zawsze wypada pozytywnie, a oferty moga byc
+   * czyjekolwiek. Tak wlasnie do "Dziennika z wiezienia" Palikota
+   * dopisalo sie 41 ofert "Przemiany" Kafki: zapytanie po numerze
+   * nie znalazlo nic, kod zszedl na tytul, a koperta potwierdzila
+   * sama siebie.
+   *
+   * Przy zapytaniu po numerze albo po oid koperta niesie tytul
+   * ZNALEZIONEGO produktu i jest niezaleznym dowodem - sprawdzone:
+   * dla ISBN-u "Chlopek" wrocilo "Chlopki / Joanna Kuciel-Frydryszak".
+   *
+   * Cena: ksiazki bez numeru ISBN nie dostana ofert z API. Lepiej
+   * mniej ofert niz oferty cudzej ksiazki.
+   */
   const proby: Record<string, string>[] = [];
-  if (k.bbOid) proby.push({ oid: k.bbOid, name: '', info: '' });
+  if (k.bbOid) proby.push({ oid: k.bbOid });
   const numer = czystyIsbn(k.isbn);
   if (numer) proby.push({ number: numer });
-  if (k.tytul && k.autor) proby.push({ name: k.tytul, info: k.autor });
+  if (proby.length === 0) return null;
 
   for (const parametry of proby) {
     const odp = await zapytajBuyboxPelne(parametry);
     if (odp.oferty.length === 0) continue;
     if (!toSamaKsiazka(k, odp)) {
       console.warn(
-        'Dociaganie odrzucone, ksiazka', k.id,
-        '- pytalismy o', JSON.stringify(parametry),
-        'a wrocilo:', odp.tytul, '/', odp.autor
+        'Dociaganie odrzucone, ksiazka', k.id, k.tytul,
+        '- pytalismy', JSON.stringify(parametry),
+        'a wrocilo:', odp.tytul || '(koperta bez tytulu)', '/', odp.autor
       );
       continue;
     }
