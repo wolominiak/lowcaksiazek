@@ -1,0 +1,17 @@
+import type { NextConfig } from 'next';
+
+const config: NextConfig = {
+  // Stare adresy plikowe z poprzedniej wersji. Byly w indeksie Google,
+  // wiec nie moga zwracac 404.
+  async redirects() {
+    return [
+      { source: '/regulamin.html', destination: '/regulamin', permanent: true },
+      { source: '/polityka-prywatnosci.html', destination: '/polityka-prywatnosci', permanent: true },
+    ];
+  },
+  images: {
+    remotePatterns: [{ protocol: 'https', hostname: '**' }],
+  },
+};
+
+export default config;

@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/*
+ * Paleta: ciepla biel papieru, atrament zamiast czerni, jeden akcent.
+ * Ksiazkowo i spokojnie, bez jaskrawosci typowej dla porownywarek.
+ */
+@theme {
+  --color-papier: #fbf8f3;
+  --color-papier-ciemny: #f3ede3;
+  --color-atrament: #1c1917;
+  --color-atrament-slaby: #57534e;
+  --color-akcent: #9a3412;
+  --color-akcent-jasny: #c2410c;
+  --color-zielen: #15803d;
+
+  --font-tytul: Georgia, "Times New Roman", serif;
+}
+
+:root {
+  --tlo: var(--color-papier);
+  --tekst: var(--color-atrament);
+  --tekst-slaby: var(--color-atrament-slaby);
+  --karta: #ffffff;
+  --ramka: #e7e0d5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-motyw="jasny"]) {
+    --tlo: #1a1715;
+    --tekst: #f5f1ea;
+    --tekst-slaby: #a8a29e;
+    --karta: #262220;
+    --ramka: #3a3330;
+  }
+}
+
+:root[data-motyw="ciemny"] {
+  --tlo: #1a1715;
+  --tekst: #f5f1ea;
+  --tekst-slaby: #a8a29e;
+  --karta: #262220;
+  --ramka: #3a3330;
+}
+
+body {
+  background: var(--tlo);
+  color: var(--tekst);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tytul {
+  font-family: var(--font-tytul);
+}
