@@ -122,6 +122,49 @@ const PRZYPADKI: Przypadek[] = [
     oczekiwane: { bestseller: true, autor: 'Joanna Kuciel-Frydryszak' },
   },
   {
+    nazwa: 'TaniaKsiazka: Rok_wydania i Wydawnictwo z kontenera <attrs>',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="https://taniaksiazka.pl/p/12" price="17.51">
+            <name>Zatraceni w bluszczu</name>
+            <attrs>
+              <a name="EAN">9788324150465</a>
+              <a name="Autor">J. Lerman</a>
+              <a name="Wydawnictwo">Amber</a>
+              <a name="Rok_wydania">2014</a>
+            </attrs>
+          </o></offers>`,
+    oczekiwane: { rok: 2014, wydawnictwo: 'Amber' },
+  },
+  {
+    /*
+     * Feedy wstawiaja w to pole rozne rzeczy. Rok 0 na stronie
+     * ksiazki wyglada gorzej niz brak roku.
+     */
+    nazwa: 'Rok poza zakresem jest odrzucany, nie zapisywany',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="https://taniaksiazka.pl/p/13" price="17.51">
+            <name>Zle dane</name>
+            <attrs>
+              <a name="EAN">9788324150472</a>
+              <a name="Autor">A B</a>
+              <a name="Rok_wydania">0</a>
+            </attrs>
+          </o></offers>`,
+    oczekiwane: { rok: null },
+  },
+  {
+    nazwa: 'Feed bez roku zostaje bez roku',
+    klucz: 'publio',
+    xml: `<products><product>
+            <title>Bez roku</title>
+            <authors>A B</authors>
+            <isbn>9788324150489</isbn>
+            <price>19.99</price>
+            <url>https://publio.pl/x</url>
+          </product></products>`,
+    oczekiwane: { rok: null },
+  },
+  {
     nazwa: 'TaniaKsiazka: brak atrybutu Bestseller to nie bestseller',
     klucz: 'taniaksiazka',
     xml: `<offers><o url="https://taniaksiazka.pl/p/11" price="29.99">

@@ -145,26 +145,59 @@ function opiszXml(tekst: string) {
   // obecne w 40% rekordow nie nadaje sie na identyfikator, nawet
   // jesli w pierwszym rekordzie wyglada obiecujaco.
   const pokrycie = new Map<string, { ile: number; przyklad: string }>();
+
+  const dopisz = (
+    widziane: Set<string>, nazwa: string, tresc: string
+  ) => {
+    if (widziane.has(nazwa)) return;
+    widziane.add(nazwa);
+    const w = pokrycie.get(nazwa);
+    if (w) w.ile++;
+    else pokrycie.set(nazwa, { ile: 1, przyklad: tresc });
+  };
+
+  const bezCdata = (s: string) =>
+    s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
+
   for (const blok of bloki) {
     const widziane = new Set<string>();
+
+    /*
+     * ATRYBUTY XML SAMEGO REKORDU. Tego brakowalo i przez to tabela
+     * skłamala przy Empiku: price, old_price i sale_price siedza
+     * w <o ...>, a nie w srodku, wiec zestawienie pokazywalo tylko
+     * EAN i ISBN - czyli wygladalo, jakby feed nie mial ceny
+     * katalogowej, chociaz ma old_price przy kazdym rekordzie.
+     */
+    const otwarcie = blok.match(new RegExp(`^<${nazwaRekordu}([^>]*)>`));
+    if (otwarcie) {
+      for (const a of otwarcie[1].matchAll(/([A-Za-z_][\w.:-]*)\s*=\s*["']([^"']*)["']/g)) {
+        dopisz(widziane, `@${a[1]}`, a[2]);
+      }
+    }
+
     for (const m of blok.matchAll(/<([A-Za-z_][\w.-]*)([^>]*)>([\s\S]*?)<\/\1>/g)) {
       const nazwa = m[1];
-      const tresc = m[3].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
-      if (nazwa === nazwaRekordu || widziane.has(nazwa)) continue;
-      widziane.add(nazwa);
-      const w = pokrycie.get(nazwa);
-      if (w) w.ile++;
-      else pokrycie.set(nazwa, { ile: 1, przyklad: tresc });
+      if (nazwa === nazwaRekordu) continue;
+      dopisz(widziane, nazwa, bezCdata(m[3]));
     }
-    // Atrybuty w stylu <attribute name="ISBN">wartosc</attribute>
-    for (const m of blok.matchAll(/<(\w+)\s+name=["']([^"']+)["'][^>]*>([\s\S]*?)<\/\1>/g)) {
-      const nazwa = `${m[1]}[${m[2]}]`;
-      const tresc = m[3].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
-      if (widziane.has(nazwa)) continue;
-      widziane.add(nazwa);
-      const w = pokrycie.get(nazwa);
-      if (w) w.ile++;
-      else pokrycie.set(nazwa, { ile: 1, przyklad: tresc });
+
+    /*
+     * Wpisy w stylu <a name="ISBN">wartosc</a>.
+     *
+     * Wariant SAMOZAMYKAJACY sie musi byc osobno. Bez tego regula
+     * szukajaca zamkniecia przeskakiwala przez <a name="Kod_producenta"/>
+     * az do nastepnego </a> i wciagala cudzy wpis do srodka - w feedzie
+     * Swiata Ksiazki dalo to pole "a[Producent]" z wartoscia
+     * '<a name="EAN">9786171504981'.
+     */
+    for (const m of blok.matchAll(/<(\w+)\s+name=["']([^"']+)["']\s*\/>/g)) {
+      dopisz(widziane, `${m[1]}[${m[2]}]`, '(puste)');
+    }
+    for (const m of blok.matchAll(
+      /<(\w+)\s+name=["']([^"']+)["'][^>/]*>((?:(?!<\1[\s>])[\s\S])*?)<\/\1>/g
+    )) {
+      dopisz(widziane, `${m[1]}[${m[2]}]`, bezCdata(m[3]));
     }
   }
 
@@ -176,10 +209,27 @@ function opiszXml(tekst: string) {
   }
 
   console.log('');
-  console.log(`PIERWSZE ${ileRekordow} REKORDOW W CALOSCI`);
+  console.log(`PIERWSZE ${ileRekordow} REKORDOW (dlugie opisy skrocone)`);
   console.log('-'.repeat(118));
   for (const blok of bloki.slice(0, ileRekordow)) {
-    console.log(blok.length > 3000 ? blok.slice(0, 3000) + '\n…(obciete)' : blok);
+    /*
+     * Opis potrafi miec kilka tysiecy znakow i zjadal caly limit
+     * wydruku. W feedzie Swiata Ksiazki <desc> wypchnal poza obciecie
+     * kontener <attrs> - czyli dokladnie to, po co sie tu patrzy.
+     * Skracamy dlugie tresci, zeby zostala STRUKTURA.
+     */
+    const krotszy = blok
+      // Tresc w CDATA - zaczyna sie od "<", wiec regula na zwykly
+      // tekst miedzy znacznikami jej nie widzi.
+      .replace(
+        /<!\[CDATA\[([\s\S]{300,}?)\]\]>/g,
+        (_, t: string) => `<![CDATA[${t.slice(0, 160)}…[skrocone, ${t.length} znakow]]]>`
+      )
+      .replace(
+        />([^<]{300,})</g,
+        (_, t: string) => `>${t.slice(0, 160)}…[skrocone, ${t.length} znakow]<`
+      );
+    console.log(krotszy.length > 4000 ? krotszy.slice(0, 4000) + '\n…(obciete)' : krotszy);
     console.log('-'.repeat(118));
   }
 }

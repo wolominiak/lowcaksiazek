@@ -190,7 +190,7 @@ async function main() {
     process.exit(1);
   }
 
-  const stat = { przejrzanych: 0, ofert: 0, po_isbn: 0, po_tytule: 0, bez_ceny: 0, bez_identyfikacji: 0, nie_ksiazka: 0, bestsellerow: 0 };
+  const stat = { przejrzanych: 0, ofert: 0, po_isbn: 0, po_tytule: 0, bez_ceny: 0, bez_identyfikacji: 0, nie_ksiazka: 0, bestsellerow: 0, z_rokiem: 0, z_wydawca: 0 };
   let bufor: Record<string, unknown>[] = [];
   let zapisanych = 0;
 
@@ -221,6 +221,8 @@ async function main() {
     stat.ofert++;
     if (oferta.sposob === 'isbn') stat.po_isbn++;
     if (oferta.bestseller) stat.bestsellerow++;
+    if (oferta.rok !== null) stat.z_rokiem++;
+    if (oferta.wydawnictwo) stat.z_wydawca++;
     else stat.po_tytule++;
 
     bufor.push(doWiersza(oferta, ZRODLO));
@@ -237,6 +239,8 @@ async function main() {
   console.log(`odrzucone bez danych  : ${stat.bez_identyfikacji}`);
   console.log(`odrzucone nie-ksiazki : ${stat.nie_ksiazka.toLocaleString("pl-PL")}  (dzial sklepu: muzyka, film, zabawki)`);
   console.log(`oznaczonych bestseller: ${stat.bestsellerow.toLocaleString("pl-PL")}  (oznaczenie ksiegarni w feedzie)`);
+  console.log(`z rokiem wydania      : ${stat.z_rokiem.toLocaleString("pl-PL")}`);
+  console.log(`z wydawnictwem        : ${stat.z_wydawca.toLocaleString("pl-PL")}`);
   console.log(`czas pobierania       : ${sekundy(start)}`);
 
   if (PROBNY) {
@@ -446,6 +450,8 @@ function doWiersza(o: Oferta, zrodlo: string): Record<string, unknown> {
     okladka: o.okladka,
     sposob: o.sposob,
     bestseller: o.bestseller,
+    rok: o.rok,
+    wydawnictwo: o.wydawnictwo,
   };
 }
 

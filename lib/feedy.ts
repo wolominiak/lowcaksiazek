@@ -77,6 +77,16 @@ export type Feed = {
    * bo brak oznaczenia jest poprawnym stanem. Stad test w feed-test.
    */
   bestseller?: string | string[];
+  /**
+   * Gdzie lezy rok wydania, np. 'pole:Rok_wydania'.
+   *
+   * Kolumna ksiazki.rok istniala od poczatku i przez caly czas byla
+   * pusta w CALYM katalogu - zaden feed nie byl do niej podpiety.
+   * TaniaKsiazka podaje Rok_wydania przy 100% rekordow.
+   */
+  rok?: string | string[];
+  /** Gdzie lezy wydawca, np. 'pole:Wydawnictwo'. */
+  wydawnictwo?: string | string[];
 };
 
 export const REJESTR: Record<string, Feed> = {
@@ -143,6 +153,8 @@ export const REJESTR: Record<string, Feed> = {
     sklep: 'TaniaKsiazka.pl',
     format: 'auto',
     bestseller: ['pole:Bestseller', 'atrybut:Bestseller'],
+    rok: 'pole:Rok_wydania',
+    wydawnictwo: 'pole:Wydawnictwo',
     isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
@@ -468,6 +480,10 @@ export type Oferta = {
   cenaKatalogowa: number | null;
   /** Oznaczona przez ksiegarnie jako bestseller. */
   bestseller: boolean;
+  /** Rok wydania, gdy feed go podaje. */
+  rok: number | null;
+  /** Wydawnictwo, gdy feed je podaje. */
+  wydawnictwo: string;
   url: string;
   tytul: string;
   autor: string;
@@ -591,6 +607,23 @@ export function zRekordu(
     bestsellerSurowy !== '' &&
     ['1', 'tak', 'true', 'y', 'yes', 't'].includes(bestsellerSurowy);
 
+  /*
+   * Rok wydania. Zakres jest celowo waski: feedy wstawiaja w to pole
+   * rozne rzeczy, a rok 0 albo 9999 na stronie ksiazki wyglada
+   * gorzej niz brak roku. Gorna granica z zapasem, bo zapowiedzi
+   * maja date przyszla.
+   */
+  const rokSurowy = f.rok ? parseInt(wezWedlug(o, pola, f.rok).trim(), 10) : NaN;
+  const teraz = new Date().getFullYear();
+  const rok =
+    Number.isFinite(rokSurowy) && rokSurowy >= 1450 && rokSurowy <= teraz + 3
+      ? rokSurowy
+      : null;
+
+  const wydawnictwo = f.wydawnictwo
+    ? odkodujEncje(wezWedlug(o, pola, f.wydawnictwo)).trim().slice(0, 120)
+    : '';
+
   const bazowa = parseFloat(
     ((o.atrybuty.price_base || o.atrybuty.old_price) ?? '').replace(',', '.')
   );
@@ -617,6 +650,8 @@ export function zRekordu(
       cena: Math.round(cena * 100) / 100,
       cenaKatalogowa: Number.isFinite(bazowa) && bazowa > 0 ? Math.round(bazowa * 100) / 100 : null,
       bestseller,
+      rok,
+      wydawnictwo,
       url,
       tytul,
       autor,
