@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { after } from 'next/server';
+import { dociagnijOferty, wymagaOdswiezenia } from '@/lib/dociaganie';
 import { baza } from '@/lib/supabase';
 import { zl, najnizszaCena, najwyzszaCena, odmianaOfert } from '@/lib/format';
 import { ZakladkiOfert } from '@/components/ZakladkiOfert';
@@ -31,6 +33,8 @@ type KsiazkaPelna = {
   ofert: number;
   formaty: string[] | null;
   indeksowalna: boolean;
+  bb_oid: string | null;
+  ceny_sprawdzone: string | null;
   oferty: Oferta[] | null;
   ksiazka_autor:
     | { kolejnosc: number; autorzy: { slug: string; nazwa: string } | null }[]
@@ -49,7 +53,7 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     .from('ksiazki')
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
-        'cena_min, ofert, formaty, indeksowalna, ' +
+        'cena_min, ofert, formaty, indeksowalna, bb_oid, ceny_sprawdzone, ' +
       'ksiazka_autor(kolejnosc, autorzy(slug, nazwa)), ' +
         'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, logo_url, abonament))'
     )
@@ -193,6 +197,32 @@ export default async function StronaKsiazki({
     abonament: o.sklepy?.abonament ?? false,
   }));
   const grupy = pogrupuj(doWidoku);
+
+  /*
+   * DOCIAGNIECIE OFERT Z API - PO WYSLANIU ODPOWIEDZI.
+   *
+   * Feedy daja ceny tylko tych ksiegarn, ktore publikuja pliki
+   * produktowe. API BUY.BOX zwraca oferty wszystkich ksiegarn
+   * partnera, ale kosztuje jedno zapytanie na ksiazke - przy 201
+   * tysiacach pozycji nie da sie tego robic hurtem.
+   *
+   * Dlatego odswiezamy tylko te ksiazki, ktore ktos naprawde oglada,
+   * i dopiero PO odpowiedzi: czytelnik dostaje strone natychmiast,
+   * a pelny komplet ofert widzi przy nastepnym wejsciu on albo ktos
+   * po nim. Ksiazki, ktorych nikt nie oglada, nie kosztuja nic.
+   */
+  if (wymagaOdswiezenia({ cenySprawdzone: k.ceny_sprawdzone })) {
+    after(async () => {
+      await dociagnijOferty({
+        id: k.id,
+        isbn: k.isbn,
+        tytul: k.tytul,
+        autor: k.autor_tekst,
+        bbOid: k.bb_oid,
+        cenySprawdzone: k.ceny_sprawdzone,
+      });
+    });
+  }
 
   return (
     <article className="py-4">

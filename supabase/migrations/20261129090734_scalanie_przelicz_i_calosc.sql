@@ -45,7 +45,7 @@ begin
            ceny_min     = coalesce(z.ceny_min, '{}'::jsonb),
            -- Do mapy strony i do indeksowania wpuszczamy tylko pozycje
            -- z ofertami. Puste strony rozcienczaja serwis w oczach Google.
-           indeksowalna = coalesce(z.ofert, 0) > 0,
+           indeksowalna = coalesce(z.ofert, 0) > 0 and not z.towar,
            zaktualizowano  = now(),
            ceny_sprawdzone = now()
       from zliczone z
