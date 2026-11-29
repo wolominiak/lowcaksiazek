@@ -28,6 +28,7 @@ CREATE OR REPLACE FUNCTION public.scal_partia(p_zrodlo text, p_limit integer DEF
 AS $function$
 declare
     n bigint;
+    brakujace text;
 begin
     drop table if exists partia;
     create temporary table partia on commit drop as
@@ -44,6 +45,29 @@ begin
         select count(*) into pozostalo from public.import_oferty where zrodlo = p_zrodlo;
         return next;
         return;
+    end if;
+
+    -- 0. KONTROLA SKLEPOW - przed czymkolwiek innym.
+    --
+    -- Do tej pory zlaczenie "join sklepy" przy braku wiersza sklepu
+    -- po prostu nie znajdowalo dopasowania i oferty wypadaly po cichu.
+    -- Przy pierwszym imporcie TaniaKsiazka dalo to 145 749 nowych
+    -- ksiazek, zero ofert i komunikat o sukcesie. Cicha utrata calego
+    -- feedu jest gorsza niz przerwany import.
+    select string_agg(distinct i.sklep, ', ')
+      into brakujace
+      from public.import_oferty i
+      join partia p on p.id = i.id
+     where i.sklep <> ''
+       and not exists (
+             select 1 from public.sklepy s
+              where s.slug = public.slug_ksiazki(i.sklep)
+           );
+
+    if brakujace is not null then
+        raise exception
+          'Brak wiersza w tabeli sklepy dla: %. Wywolaj scal_sklepy() PRZED scalaniem - bez tego zlaczenie po cichu odrzuci wszystkie oferty tego feedu.',
+          brakujace;
     end if;
 
     -- 1. dopasowanie po numerze

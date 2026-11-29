@@ -170,6 +170,28 @@ async function main() {
   console.log('\n--- SCALANIE Z KATALOGIEM ---');
   const startScal = Date.now();
 
+  /*
+   * SKLEPY NAJPIERW. Bez tego nie ruszamy dalej.
+   *
+   * Scalanie laczy oferte ze sklepem przez "join sklepy". Gdy wiersza
+   * sklepu brakuje, zlaczenie nie znajduje dopasowania i KAZDA oferta
+   * tego feedu wypada po cichu - ksiazki sie tworza, oferty nie,
+   * a skrypt konczy sie sukcesem.
+   *
+   * Tak wlasnie przepadl pierwszy import TaniaKsiazka: 145 749 nowych
+   * ksiazek i zero ofert. Krok ten istnial w starym scal_import, ale
+   * nie przeszedl do sciezki partiami, ktora go zastapila.
+   *
+   * Musi byc TU, przed petla: scal_sklepy czyta nazwy sklepow
+   * z tabeli przejsciowej, a ta jest oprozniana w trakcie scalania.
+   */
+  const { data: noweSklepy, error: bladSklepow } = await baza!.rpc('scal_sklepy');
+  if (bladSklepow) {
+    console.error('BLAD PRZY ZAKLADANIU SKLEPOW:', bladSklepow.message);
+    process.exit(1);
+  }
+  console.log(`  sklepy: dopisano ${noweSklepy ?? 0}`);
+
   // Moment odciecia dla gaszenia ofert, ktorych juz nie ma w feedzie.
   // Musi byc sprzed pierwszej porcji, bo to ona nadaje pole "zebrano".
   const momentStartu = new Date().toISOString();
