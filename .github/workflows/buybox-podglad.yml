@@ -21,8 +21,12 @@ on:
         description: 'Autor (pomaga odsiac inne ksiazki o tym samym tytule)'
         required: false
         default: 'Kuciel-Frydryszak'
+      isbn:
+        description: 'Albo numer ISBN zamiast tytulu - tak pyta strona ksiazki'
+        required: false
+        default: ''
       oid:
-        description: 'Albo identyfikator produktu w BUY.BOX zamiast tytulu'
+        description: 'Albo identyfikator produktu w BUY.BOX'
         required: false
         default: ''
 
@@ -51,6 +55,8 @@ jobs:
         run: |
           if [ -n "${{ inputs.oid }}" ]; then
             npm run buybox -- --oid="${{ inputs.oid }}"
+          elif [ -n "${{ inputs.isbn }}" ]; then
+            npm run buybox -- --isbn="${{ inputs.isbn }}"
           else
             npm run buybox -- --tytul="${{ inputs.tytul }}" --autor="${{ inputs.autor }}"
           fi

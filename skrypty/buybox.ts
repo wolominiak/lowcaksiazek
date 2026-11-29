@@ -21,8 +21,9 @@ for (const a of process.argv.slice(2)) {
 const tytul = arg.get('tytul') ?? '';
 const autor = arg.get('autor') ?? '';
 const oid = arg.get('oid') ?? '';
+const isbn = (arg.get('isbn') ?? '').replace(/[^0-9Xx]/g, '').toUpperCase();
 
-if (!tytul && !oid) {
+if (!tytul && !oid && !isbn) {
   console.error('Podaj --tytul="..." albo --oid=...');
   console.error('Przyklad: npm run buybox -- --tytul="Chłopki" --autor="Kuciel-Frydryszak"');
   process.exit(2);
@@ -34,14 +35,22 @@ function zl(n: number): string {
 }
 
 async function main() {
+  /*
+   * Kolejnosc jak w dociaganiu na stronie: oid, potem numer ISBN,
+   * dopiero na koncu tytul z autorem.
+   */
   const parametry: Record<string, string> = oid
     ? { oid, name: '', info: '' }
-    : { name: tytul, info: autor };
+    : isbn
+      ? { number: isbn }
+      : { name: tytul, info: autor };
 
   // Identyfikator wypisany jawnie: gdy jest pusty albo inny niz
   // oczekiwany, widac to od razu, zamiast szukac bledu w tytule.
   console.log(`BUY.BOX, identyfikator wydawcy: ${BUYBOX_ID}`);
-  console.log(oid ? `oid = ${oid}` : `name = "${tytul}"   info = "${autor}"`);
+  console.log(
+    oid ? `oid = ${oid}` : isbn ? `number = ${isbn}` : `name = "${tytul}"   info = "${autor}"`
+  );
   console.log('─'.repeat(72));
 
   const oferty = await zapytajBuybox(parametry, 15000);
