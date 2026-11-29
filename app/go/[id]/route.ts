@@ -90,6 +90,29 @@ export async function GET(
     return Response.redirect(new URL('/', zadanie.url), 302);
   }
 
+  /*
+   * LICZNIK PRZEJSC.
+   *
+   * To jedyna miara popularnosci, ktora ten serwis ma na wlasnosc.
+   * Liczba ofert nia NIE jest: najwiecej wydan maja lektury w domenie
+   * publicznej, bo wydac je moze kazdy - ranking po liczbie ofert
+   * zawsze wypchnie Kordiana nad ksiazke, ktora ludzie kupuja.
+   *
+   * Zapisujemy sam licznik na ksiazke i dzien. Bez adresu IP, bez
+   * identyfikatora sesji, bez naglowkow - nie ma tu danych osobowych,
+   * wiec nie ma czego wyciec ani czego usuwac na zadanie.
+   *
+   * Roboty odsialismy wyzej, wiec do licznika trafiaja ludzie.
+   *
+   * Blad zapisu NIE moze zatrzymac przekierowania: statystyka jest
+   * wazna, ale prowizja i trafienie uzytkownika do sklepu wazniejsze.
+   */
+  try {
+    await baza.rpc('zapisz_klikniecie', { p_oferta: nrOferty });
+  } catch (blad) {
+    console.error('Licznik przejsc, oferta', nrOferty, '-', blad);
+  }
+
   return new Response(null, {
     // 302, nie 301: cel moze sie zmienic, a 301 zostaje w pamieci przegladarki.
     status: 302,

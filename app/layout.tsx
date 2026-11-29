@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 const MENU = [
   { adres: '/autorzy', podpis: 'Autorzy' },
   { adres: '/promocje', podpis: 'Promocje dnia' },
-  { adres: '/bestsellery', podpis: 'Bestsellery' },
+  { adres: '/bestsellery', podpis: 'Najpopularniejsze' },
   { adres: '/nowosci', podpis: 'Nowości' },
   { adres: '/zapowiedzi', podpis: 'Zapowiedzi' },
   { adres: '/jak-to-dziala', podpis: 'Jak to działa' },
