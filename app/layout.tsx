@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://lowcaksiazek.pl'),
   title: {
     default: 'Łowca Książek - porównaj ceny książek, ebooków i audiobooków',
-    template: '%s - Łowca Książek',
+    template: '%s | Łowca Książek',
   },
   description:
     'Porównaj ceny książek, ebooków i audiobooków w kilkudziesięciu księgarniach. ' +

@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { baza } from '@/lib/supabase';
-import { PODPISY_FORMATOW, zlotowki } from '@/lib/format';
+import {
+  PODPISY_FORMATOW,
+  zl,
+  odmianaOfert,
+  najnizszaCena,
+  najwyzszaCena,
+} from '@/lib/format';
 import type { Format } from '@/lib/supabase';
 
 export const revalidate = 3600;
@@ -28,6 +34,7 @@ type KsiazkaPelna = {
   cena_min: number | null;
   ofert: number;
   formaty: Format[] | null;
+  indeksowalna: boolean;
   oferty: Oferta[] | null;
 };
 
@@ -43,7 +50,7 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     .from('ksiazki')
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
-        'cena_min, ofert, formaty, ' +
+        'cena_min, ofert, formaty, indeksowalna, ' +
         'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, abonament))'
     )
     .eq('slug', slug)
@@ -52,6 +59,21 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
   return (data as unknown as KsiazkaPelna) ?? null;
 }
 
+/*
+ * METADANE PRZENIESIONE ZE STAREJ WERSJI CO DO ZNAKU.
+ *
+ * Te tytuly i opisy siedza w indeksie Google przy kilkunastu tysiacach
+ * adresow i generuja ruch z zapytan w rodzaju "gdzie kupic X najtaniej".
+ * Zmiana wzoru oznaczalaby przepisanie wszystkich snippetow naraz,
+ * z nieprzewidywalnym skutkiem dla klikalnosci. Wzor zostaje:
+ *
+ *   tytul: Chiny - Edward Rutherfurd: ceny od 39,14 zl | Lowca Ksiazek
+ *   opis:  Gdzie kupic "Chiny" - Edward Rutherfurd najtaniej?
+ *          Porownanie 20 ofert - papier, ebook, audiobook i oferty
+ *          gieldowe. Najtaniej 39,14 zl.
+ *
+ * Patrz dokumentacja/seo.md.
+ */
 export async function generateMetadata({
   params,
 }: {
@@ -59,15 +81,41 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const k = await pobierz(slug);
-  if (!k) return { title: 'Nie znaleziono' };
 
+  if (!k) {
+    return {
+      title: { absolute: 'Nie znaleziono książki | Łowca Książek' },
+      description: 'Ta strona nie istnieje albo tytuł zniknął z oferty księgarni.',
+      robots: { index: false, follow: true },
+    };
+  }
+
+  const oferty = k.oferty ?? [];
   const autor = k.autor_tekst ? ` - ${k.autor_tekst}` : '';
+  const kanon = { canonical: `/ksiazka/${k.slug}` };
+
+  // Bez ofert nie ma czego porownywac - stara wersja tez nie wpuszczala
+  // takich stron do indeksu.
+  if (oferty.length === 0) {
+    return {
+      title: { absolute: `${k.tytul}${autor} | Łowca Książek` },
+      description: `„${k.tytul}”${autor} - obecnie bez ofert w księgarniach.`,
+      robots: { index: false, follow: true },
+      alternates: kanon,
+    };
+  }
+
+  const ile = oferty.length;
+  const od = zl(najnizszaCena(oferty));
+
   return {
-    title: `${k.tytul}${autor} - porównanie cen`,
-    description: k.cena_min
-      ? `${k.tytul}${autor}. Najniższa cena ${zlotowki(k.cena_min)} spośród ${k.ofert} ofert.`
-      : `${k.tytul}${autor}. Porównanie cen w księgarniach.`,
-    alternates: { canonical: `/ksiazka/${k.slug}` },
+    title: { absolute: `${k.tytul}${autor}: ceny od ${od} | Łowca Książek` },
+    description:
+      `Gdzie kupić „${k.tytul}”${autor} najtaniej? Porównanie ${ile} ` +
+      `${odmianaOfert(ile)} - papier, ebook, audiobook i oferty giełdowe. ` +
+      `Najtaniej ${od}.`,
+    robots: { index: k.indeksowalna, follow: true },
+    alternates: kanon,
   };
 }
 
@@ -96,6 +144,34 @@ export default async function StronaKsiazki({
   }
 
   const oferty = (k.oferty ?? []).slice().sort((a, b) => a.cena - b.cena);
+  const najtaniej = najnizszaCena(oferty);
+  const najdrozej = najwyzszaCena(oferty);
+
+  /*
+   * Dane strukturalne. To dzieki nim Google pokazuje cene i liczbe
+   * ofert pod wynikiem wyszukiwania - w starej wersji dawalo to
+   * wyrozniony snippet z kwota, a to widoczna roznica w klikalnosci.
+   */
+  const daneStrukturalne: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Book',
+    name: k.tytul,
+  };
+  if (najtaniej !== null) {
+    daneStrukturalne.offers = {
+      '@type': 'AggregateOffer',
+      priceCurrency: 'PLN',
+      lowPrice: najtaniej.toFixed(2),
+      highPrice: (najdrozej ?? najtaniej).toFixed(2),
+      offerCount: oferty.length,
+    };
+  }
+  if (k.autor_tekst) {
+    daneStrukturalne.author = { '@type': 'Person', name: k.autor_tekst };
+  }
+  if (k.okladka_url) {
+    daneStrukturalne.image = k.okladka_url;
+  }
 
   const wgFormatu = new Map<Format, Oferta[]>();
   for (const o of oferty) {
@@ -106,6 +182,11 @@ export default async function StronaKsiazki({
 
   return (
     <article className="py-4">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(daneStrukturalne) }}
+      />
+
       <div className="flex flex-col sm:flex-row gap-6">
         <div
           className="h-64 w-44 shrink-0 overflow-hidden rounded-lg"
@@ -126,9 +207,9 @@ export default async function StronaKsiazki({
           ) : null}
           {k.autor_tekst ? <p className="mt-2 text-lg">{k.autor_tekst}</p> : null}
 
-          {k.cena_min !== null ? (
+          {najtaniej !== null ? (
             <p className="mt-4 text-2xl font-bold" style={{ color: 'var(--color-zielen)' }}>
-              od {zlotowki(k.cena_min)}
+              od {zl(najtaniej)}
             </p>
           ) : (
             <p className="mt-4" style={{ color: 'var(--tekst-slaby)' }}>
@@ -157,7 +238,7 @@ export default async function StronaKsiazki({
                   ) : null}
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-semibold">{zlotowki(o.cena)}</span>
+                  <span className="font-semibold">{zl(o.cena)}</span>
                   <a
                     href={o.url}
                     rel="nofollow sponsored noopener"
