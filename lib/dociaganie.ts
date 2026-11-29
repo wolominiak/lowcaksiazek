@@ -85,84 +85,106 @@ function czystyIsbn(isbn: string | null): string | null {
  * pewna. Falszywa cena na porownywarce cen podwaza jedyna rzecz,
  * dla ktorej ktokolwiek tu wchodzi.
  */
-function toSamaKsiazka(nasz: DoDociagniecia, odp: OdpowiedzBB): boolean {
-  const uprosc = (t: string) =>
-    t.toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/\u0142/g, 'l')
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim();
+function uprosc(t: string): string {
+  return t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0142/g, 'l')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
 
-  const naszTytul = uprosc(nasz.tytul);
-  const ichTytul = uprosc(odp.tytul);
-
-  // Brak tytulu w odpowiedzi = brak dowodu. Nie przyjmujemy ofert
-  // na sama wiare, bo to wlasnie tak wszedl Kafka.
-  if (!ichTytul || !naszTytul) return false;
-
-  // Jeden tytul bywa skrocona wersja drugiego ("Chlopki" kontra
-  // "Chlopki. Opowiesc o naszych babkach"), ale musi to byc poczatek,
-  // a nie przypadkowy fragment w srodku.
-  const tytulZgodny =
-    ichTytul === naszTytul ||
-    ichTytul.startsWith(naszTytul) ||
-    naszTytul.startsWith(ichTytul);
-  if (!tytulZgodny) return false;
-
-  // Autor, gdy obie strony go podaja: wystarczy wspolne nazwisko.
-  const naszAutor = uprosc(nasz.autor ?? '');
-  const ichAutor = uprosc(odp.autor);
-  if (naszAutor && ichAutor) {
-    const slowa = (t: string) => new Set(t.split(' ').filter((w) => w.length >= 3));
-    const a = slowa(naszAutor);
-    const wspolne = [...slowa(ichAutor)].some((w) => a.has(w));
-    if (!wspolne) return false;
-  }
-
-  return true;
+function nazwiskaSie(a: string, b: string): boolean {
+  const slowa = (t: string) => new Set(uprosc(t).split(' ').filter((w) => w.length >= 3));
+  const x = slowa(a);
+  return [...slowa(b)].some((w) => x.has(w));
 }
 
 /**
- * Jedno zapytanie, w kolejnosci od najpewniejszej do najmniej pewnej.
+ * Czy odpowiedz dotyczy TEJ ksiazki.
  *
- * Uwaga: zadna z nich nie jest pewna sama w sobie. Zapytanie po
- * numerze ISBN tez zwracalo cudzy produkt, wiec KAZDA odpowiedz
- * przechodzi przez toSamaKsiazka().
+ * Sprawdzane inaczej w zaleznosci od tego, o co pytalismy - bo API
+ * odbija w kopercie to, co samo dostalo:
+ *
+ *  - pytanie po oid albo numerze: koperta niesie tytul I autora
+ *    ZNALEZIONEGO produktu, wiec oba sa dowodem;
+ *  - pytanie samym tytulem, BEZ autora: tytul w kopercie jest echem
+ *    naszego i nie dowodzi niczego, ale "info" niesie autora produktu
+ *    i to on rozstrzyga.
+ *
+ * Dlatego nigdy nie wysylamy tytulu RAZEM z autorem: wtedy oba pola
+ * sa echem i nie zostaje nic do sprawdzenia. Tak wlasnie do
+ * "Dziennika z wiezienia" Palikota weszlo 41 ofert "Przemiany" Kafki.
  */
+function toSamaKsiazka(
+  nasz: DoDociagniecia,
+  odp: OdpowiedzBB,
+  tytulJestEchem: boolean
+): boolean {
+  const naszAutor = (nasz.autor ?? '').trim();
+  const ichAutor = odp.autor.trim();
+
+  if (tytulJestEchem) {
+    // Zostaje sam autor. Bez niego nie ma czego porownac, wiec
+    // odrzucamy - lepiej mniej ofert niz oferty cudzej ksiazki.
+    if (!naszAutor || !ichAutor) return false;
+    return nazwiskaSie(naszAutor, ichAutor);
+  }
+
+  const naszTytul = uprosc(nasz.tytul);
+  const ichTytul = uprosc(odp.tytul);
+  if (!ichTytul || !naszTytul) return false;
+
+  // Jeden tytul bywa skrocona wersja drugiego ("Chlopki" kontra
+  // "Chlopki. Opowiesc o naszych babkach"), ale musi to byc poczatek.
+  const zgodny =
+    ichTytul === naszTytul ||
+    ichTytul.startsWith(naszTytul) ||
+    naszTytul.startsWith(ichTytul);
+  if (!zgodny) return false;
+
+  if (naszAutor && ichAutor && !nazwiskaSie(naszAutor, ichAutor)) return false;
+  return true;
+}
+
 async function pobierz(k: DoDociagniecia): Promise<OdpowiedzBB | null> {
   /*
-   * TYLKO ZAPYTANIA PO IDENTYFIKATORZE. Tytul odpada calkowicie.
-   *
-   * Przy zapytaniu z parametrem "name" API ODBIJA nasz wlasny tytul
-   * w kopercie odpowiedzi - wiec sprawdzenie porownuje nasza nazwe
-   * z nasza nazwa i zawsze wypada pozytywnie, a oferty moga byc
-   * czyjekolwiek. Tak wlasnie do "Dziennika z wiezienia" Palikota
-   * dopisalo sie 41 ofert "Przemiany" Kafki: zapytanie po numerze
-   * nie znalazlo nic, kod zszedl na tytul, a koperta potwierdzila
-   * sama siebie.
-   *
-   * Przy zapytaniu po numerze albo po oid koperta niesie tytul
-   * ZNALEZIONEGO produktu i jest niezaleznym dowodem - sprawdzone:
-   * dla ISBN-u "Chlopek" wrocilo "Chlopki / Joanna Kuciel-Frydryszak".
-   *
-   * Cena: ksiazki bez numeru ISBN nie dostana ofert z API. Lepiej
-   * mniej ofert niz oferty cudzej ksiazki.
+   * Trzy proby, od najpewniejszej. Kazda ma wlasny sposob sprawdzenia,
+   * bo kazda inaczej wypelnia koperte odpowiedzi.
    */
-  const proby: Record<string, string>[] = [];
-  if (k.bbOid) proby.push({ oid: k.bbOid });
+  const proby: { parametry: Record<string, string>; tytulJestEchem: boolean }[] = [];
+
+  if (k.bbOid) {
+    proby.push({ parametry: { oid: k.bbOid }, tytulJestEchem: false });
+  }
+
   const numer = czystyIsbn(k.isbn);
-  if (numer) proby.push({ number: numer });
+  if (numer) {
+    proby.push({ parametry: { number: numer }, tytulJestEchem: false });
+  }
+
+  /*
+   * Szukanie tytulem - tak dzialala stara wersja serwisu i tak widac
+   * zapytania w panelu partnera. Roznica jest jedna, ale zasadnicza:
+   * NIE podajemy autora. Dzieki temu pole "info" w odpowiedzi niesie
+   * autora ZNALEZIONEGO produktu zamiast odbijac naszego - i jest
+   * czym sprawdzic, czy to ta sama ksiazka.
+   */
+  if (k.tytul && (k.autor ?? '').trim()) {
+    proby.push({ parametry: { name: k.tytul }, tytulJestEchem: true });
+  }
+
   if (proby.length === 0) return null;
 
-  for (const parametry of proby) {
+  for (const { parametry, tytulJestEchem } of proby) {
     const odp = await zapytajBuyboxPelne(parametry);
     if (odp.oferty.length === 0) continue;
-    if (!toSamaKsiazka(k, odp)) {
+    if (!toSamaKsiazka(k, odp, tytulJestEchem)) {
       console.warn(
         'Dociaganie odrzucone, ksiazka', k.id, k.tytul,
         '- pytalismy', JSON.stringify(parametry),
-        'a wrocilo:', odp.tytul || '(koperta bez tytulu)', '/', odp.autor
+        'a wrocilo:', odp.tytul || '(bez tytulu)', '/', odp.autor || '(bez autora)'
       );
       continue;
     }
