@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { baza } from '@/lib/supabase';
 import { zl, najnizszaCena, najwyzszaCena, odmianaOfert } from '@/lib/format';
@@ -31,6 +32,9 @@ type KsiazkaPelna = {
   formaty: string[] | null;
   indeksowalna: boolean;
   oferty: Oferta[] | null;
+  ksiazka_autor:
+    | { kolejnosc: number; autorzy: { slug: string; nazwa: string } | null }[]
+    | null;
 };
 
 /*
@@ -46,6 +50,7 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
         'cena_min, ofert, formaty, indeksowalna, ' +
+      'ksiazka_autor(kolejnosc, autorzy(slug, nazwa)), ' +
         'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, logo_url, abonament))'
     )
     .eq('slug', slug)
@@ -142,6 +147,11 @@ export default async function StronaKsiazki({
     notFound();
   }
 
+  const autorzy = (k.ksiazka_autor ?? [])
+    .filter((x) => x.autorzy)
+    .sort((a, b) => a.kolejnosc - b.kolejnosc)
+    .map((x) => x.autorzy!);
+
   const oferty = (k.oferty ?? []).slice().sort((a, b) => a.cena - b.cena);
   const najtaniej = najnizszaCena(oferty);
   const najdrozej = najwyzszaCena(oferty);
@@ -209,7 +219,33 @@ export default async function StronaKsiazki({
               {k.podtytul}
             </p>
           ) : null}
-          {k.autor_tekst ? <p className="mt-2 text-lg">{k.autor_tekst}</p> : null}
+          {/*
+            * Nazwisko prowadzi na strone autora.
+            *
+            * Powiazania bierzemy z tabeli, nie z pola tekstowego: tam
+            * autorzy sa juz rozbici na osoby i maja wlasne adresy.
+            * Gdy powiazan brak - bo autor jest zbiorowy albo pozycja
+            * czeka na przetworzenie - pokazujemy sam tekst, zamiast
+            * odnosnika prowadzacego donikad.
+            */}
+          {autorzy.length > 0 ? (
+            <p className="mt-2 text-lg">
+              {autorzy.map((a, i) => (
+                <span key={a.slug}>
+                  {i > 0 ? ', ' : ''}
+                  <Link
+                    href={`/autor/${a.slug}`}
+                    className="hover:underline underline-offset-4"
+                    style={{ color: 'var(--color-akcent)' }}
+                  >
+                    {a.nazwa}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          ) : k.autor_tekst ? (
+            <p className="mt-2 text-lg">{k.autor_tekst}</p>
+          ) : null}
 
           {najtaniej !== null ? (
             <p className="mt-4 text-2xl font-bold" style={{ color: 'var(--color-zielen)' }}>
