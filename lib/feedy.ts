@@ -556,6 +556,8 @@ const CZLONY_OGOLNE = new Set([
   'ksiazki', 'ksiazka', 'książki', 'książka',
   'ebooki', 'ebook', 'e-booki', 'e-book',
   'audiobooki', 'audiobook', 'audiobooki mp3',
+  'ebooki i audiobooki', 'ebooki i audiobooki mp3',
+  'ksiazki i ebooki', 'książki i ebooki',
   'wszystkie', 'katalog', 'produkty', 'home', 'start',
 ]);
 

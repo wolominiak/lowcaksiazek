@@ -45,16 +45,14 @@ const DZIALY = [
   { adres: '/nowosci',     podpis: 'Nowości' },
   { adres: '/bestsellery', podpis: 'Bestsellery' },
   { adres: '/zapowiedzi',  podpis: 'Zapowiedzi' },
-  { adres: '/autorzy',     podpis: 'Autorzy' },
   /*
-   * Gatunki i wydawnictwa dochodza tu DOPIERO po wgraniu migracji
-   * 20261129195000 i po imporcie, ktory je wypelni. Puste dzialy
-   * w menu zywej strony sa gorsze niz ich brak: czytelnik klika
-   * i trafia na nic, a Google indeksuje pustke.
-   *
-   * { adres: '/kategorie',   podpis: 'Gatunki' },
-   * { adres: '/wydawnictwa', podpis: 'Wydawnictwa' },
+   * Gatunki przed autorami: czytelnik czesciej szuka "kryminalu" niz
+   * konkretnego nazwiska. Wydawnictwa sa z tej trojki najwezsze, wiec
+   * ida na koniec.
    */
+  { adres: '/kategorie',   podpis: 'Gatunki' },
+  { adres: '/autorzy',     podpis: 'Autorzy' },
+  { adres: '/wydawnictwa', podpis: 'Wydawnictwa' },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {

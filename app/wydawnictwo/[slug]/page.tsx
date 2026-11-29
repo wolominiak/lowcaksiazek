@@ -35,10 +35,15 @@ export async function generateMetadata({
       `Książki wydawnictwa ${w.nazwa} z porównaniem cen w księgarniach. ` +
       `Papier, ebook i audiobook - sprawdź, gdzie najtaniej.`,
     alternates: { canonical: `/wydawnictwo/${w.slug}` },
-    // Pusta strona nie wchodzi do indeksu. Zaproszenie Google do
-    // zapowiedzi listy, ktorej jeszcze nie ma, konczy sie tym, ze
-    // trafia do indeksu wlasnie w tej wersji.
-    robots: { index: w.ksiazek > 0, follow: true },
+    /*
+     * Do indeksu wchodza wydawnictwa z co najmniej dwoma tytulami -
+     * ten sam prog co w mapie strony. 1 340 z 4 001 ma dokladnie
+     * jeden, zwykle przez literowke w nazwie albo pojedyncze wydanie,
+     * a tysiac cienkich stron rozciencza serwis. Strona dziala
+     * normalnie i jest podlinkowana ze stron ksiazek - nie
+     * zapraszamy do niej tylko wyszukiwarki.
+     */
+    robots: { index: w.ksiazek >= 2, follow: true },
   };
 }
 
