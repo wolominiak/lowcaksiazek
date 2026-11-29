@@ -1,6 +1,6 @@
 import { baza, brakiKonfiguracji, konfiguracjaOk } from '@/lib/supabase';
 import { BUYBOX_ID, zapytajBuybox } from '@/lib/buybox';
-import { SWIEZOSC_GODZIN } from '@/lib/dociaganie';
+import { SWIEZOSC_GODZIN, dociagnijOferty } from '@/lib/dociaganie';
 
 /**
  * Strona diagnostyczna: lowcaksiazek.pl/stan
@@ -97,6 +97,53 @@ export async function GET(zadanie: Request) {
     }
   } else {
     dodaj('Zapytanie probne          : dopisz ?buybox=1 do adresu');
+  }
+
+  /*
+   * Dociagniecie na zadanie: /stan?dociagnij=SLUG
+   *
+   * Na stronie ksiazki dociaganie leci PO odpowiedzi i tylko wtedy,
+   * gdy strona faktycznie sie renderuje - przy wlaczonym cache moze
+   * sie nie uruchomic ani razu. Tutaj uruchamiamy je wprost i widzimy
+   * wynik, zamiast zgadywac, dlaczego ofert nie przybywa.
+   */
+  const doPobrania = new URL(zadanie.url).searchParams.get('dociagnij');
+  if (doPobrania) {
+    const { data: ksiazka } = await baza
+      .from('ksiazki')
+      .select('id, isbn, tytul, autor_tekst, bb_oid, ceny_sprawdzone, ofert')
+      .eq('slug', doPobrania)
+      .maybeSingle();
+
+    if (!ksiazka) {
+      dodaj('Dociaganie na zadanie     : nie ma ksiazki o slugu ' + doPobrania);
+    } else {
+      const k = ksiazka as {
+        id: number; isbn: string | null; tytul: string;
+        autor_tekst: string | null; bb_oid: string | null;
+        ceny_sprawdzone: string | null; ofert: number;
+      };
+      dodaj('Dociaganie na zadanie     : ' + k.tytul);
+      dodaj('  ofert przed            : ' + k.ofert);
+      const start = Date.now();
+      const dopisanych = await dociagnijOferty({
+        id: k.id, isbn: k.isbn, tytul: k.tytul,
+        autor: k.autor_tekst, bbOid: k.bb_oid,
+        cenySprawdzone: k.ceny_sprawdzone,
+      });
+      dodaj('  dopisanych ofert       : ' + dopisanych + ' w ' + (Date.now() - start) + ' ms');
+      const { data: po } = await baza
+        .from('ksiazki').select('ofert, cena_min').eq('id', k.id).maybeSingle();
+      const n = po as { ofert: number; cena_min: number | null } | null;
+      dodaj('  ofert po               : ' + (n?.ofert ?? '?'));
+      dodaj('  najtaniej po           : ' + (n?.cena_min ?? '?'));
+      if (dopisanych === 0) {
+        dodaj('  >>> ZERO. Zajrzyj do dziennika funkcji w panelu Vercela -');
+        dodaj('  >>> blad zapisu jest tam wypisany z trescia.');
+      }
+    }
+  } else {
+    dodaj('Dociaganie na zadanie     : dopisz ?dociagnij=SLUG-KSIAZKI');
   }
   dodaj();
 
