@@ -1,0 +1,11 @@
+-- ======================================================================
+-- Migracja posrednia, zastapiona w calosci przez
+-- 20261129093926_rozpoznanie_abonamentu_sprzatanie.sql
+--
+-- Zawierala martwy blok UPDATE ... WHERE FALSE, pozostaly po
+-- przepisywaniu funkcji. Nic nie robil, ale kod, ktorego nie da sie
+-- wytlumaczyc, jest gorszy niz brak kodu. Nastepna migracja definiuje
+-- scal_plany od nowa, wiec tutaj nie ma czego odtwarzac.
+--
+-- Wpis zostawiony, zeby historia migracji zgadzala sie z baza.
+-- ======================================================================
