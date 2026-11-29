@@ -181,8 +181,9 @@ export async function GET(zadanie: Request) {
         dodaj('  >>> inny produkt i sprawdzenie go odrzucilo. Powod jest');
         dodaj('  >>> wypisany w dzienniku funkcji w panelu Vercela.');
       }
-      dodaj('  (pytamy WYLACZNIE numerem ISBN - przy zapytaniu tytulem API');
-      dodaj('   odbija nasz wlasny tytul i sprawdzenie traci sens)');
+      dodaj('  (kolejnosc prob: oid, numer ISBN, a na koncu sam tytul');
+      dodaj('   BEZ autora - wtedy pole "info" w odpowiedzi niesie autora');
+      dodaj('   znalezionego produktu i jest czym sprawdzic wynik)');
     }
   } else {
     dodaj('Dociaganie na zadanie     : dopisz ?dociagnij=SLUG-KSIAZKI');
