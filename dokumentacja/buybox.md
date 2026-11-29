@@ -127,3 +127,25 @@ tyle, że psuły obraz serwisu w Google.
 Obsługa: `ksiazki.indeksowalna` - do mapy strony i do indeksowania
 wchodzą tylko pozycje z ofertami. Pozycje bez ofert starsze niż
 tygodnia cron usuwa.
+
+## 12. Znacznik abonamentu z API kontra statystyka cen
+
+`dopisz_oferty_api` zapisuje `oferty.plan` z przedrostka ceny ("od"),
+czyli z wlasnego znacznika BUY.BOX dla konkretnej oferty. Niezaleznie
+od tego dziala regula statystyczna: cena powtarzajaca sie przy 30+
+ksiazkach i przy 40%+ katalogu sklepu to oplata abonamentowa.
+
+Regula statystyczna jest tylko domyslem dla feedow, ktore o abonamencie
+nic nie mowia. Przez dlugi czas gasila tez znaczniki z API w kazdym
+sklepie, ktory progu nie spelnial. Audioteka ma 607 ofert, a jej
+najczestsza cena 49,99 zl stoi przy 15% katalogu - wiec jej znaczniki
+padaly przy kazdym przeliczeniu, sklep tracil `sklepy.abonament`,
+i miesieczna oplata wracala do "Najtaniej".
+
+Zasada: **API decyduje o swoich ofertach, statystyka o ofertach
+z feedow.** Oba kroki w `scal_plany_sklepu` pomijaja `zrodlo = 'buybox'`.
+
+Zapamietaj przy okazji, ze `sklepy.abonament` jest POCHODNA ofert
+(`exists(plan)`), a nie wlasnoscia sklepu wpisana recznie. Jesli kiedys
+znaczniki z API znowu znikna, flaga sklepu zniknie razem z nimi i nic
+juz nie chroni ceny minimalnej - dlatego ten jeden warunek jest wazny.
