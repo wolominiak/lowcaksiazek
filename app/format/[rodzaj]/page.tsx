@@ -62,7 +62,16 @@ export default async function StronaFormatu({
   const format = rozpoznaj(rodzaj);
   if (!format) notFound();
 
-  const porzadek = sort === 'nowe' ? 'nowe' : 'cena';
+  /*
+   * Domyslnie OSTATNIO DODANE, nie od najtanszych.
+   *
+   * Sortowanie po cenie otwiera dzial papierowy broszurkami
+   * kulinarnymi po 1,71 zl bez autora - formalnie to najtansze
+   * ksiazki papierowe w katalogu, ale jako wizytowka dzialu sa
+   * bezuzyteczne. "Od najtanszych" zostaje do wyboru dla tych,
+   * ktorzy swiadomie szukaja najnizszej ceny.
+   */
+  const porzadek = sort === 'cena' ? 'cena' : 'nowe';
   const nr = Math.max(1, Number(strona) || 1);
 
   const { data, error } = await baza.rpc('ksiazki_formatu', {
@@ -82,7 +91,7 @@ export default async function StronaFormatu({
   const adres = (zmiany: { sort?: string; strona?: number }) => {
     const p = new URLSearchParams();
     const s = zmiany.sort ?? porzadek;
-    if (s !== 'cena') p.set('sort', s);
+    if (s !== 'nowe') p.set('sort', s);
     const n = zmiany.strona ?? nr;
     if (n > 1) p.set('strona', String(n));
     const q = p.toString();
@@ -103,8 +112,8 @@ export default async function StronaFormatu({
         style={{ borderColor: 'var(--linia)' }}
       >
         {([
-          ['cena', 'Od najtańszych'],
           ['nowe', 'Ostatnio dodane'],
+          ['cena', 'Od najtańszych'],
         ] as const).map(([klucz, podpis]) => (
           <Link
             key={klucz}

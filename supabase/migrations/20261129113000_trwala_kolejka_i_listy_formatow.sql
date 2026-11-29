@@ -166,3 +166,15 @@ as $$
 $$;
 
 grant execute on function public.przyklad_rozrzutu() to anon, authenticated;
+
+-- ──────────────────────────────────────────────────────────────────
+-- 4. USUNIECIE STAREGO PRZECIAZENIA
+--
+-- ksiazki_formatu powstala najpierw w wersji czteroargumentowej,
+-- potem doszly granice cenowe. CREATE OR REPLACE z INNA lista
+-- argumentow NIE zastepuje funkcji - tworzy druga. W bazie siedzialy
+-- wiec obie, a PostgREST przy wywolaniu z czterema parametrami nie
+-- umie wybrac miedzy nimi i zwraca blad. Skutek: /format/papier
+-- pokazywalo pusta liste przy 168 390 pozycjach w katalogu.
+-- ──────────────────────────────────────────────────────────────────
+drop function if exists public.ksiazki_formatu(public.format_ksiazki, text, integer, integer);
