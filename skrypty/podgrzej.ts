@@ -119,71 +119,104 @@ async function main() {
   let porcji = 1;
   let budzetWyczerpany = false;
 
+  /*
+   * RÓWNOLEGLOSC, NIE WYZSZE TEMPO.
+   *
+   * Pomiar z przebiegu 10-minutowego przy --na-sekunde=4: 388 pozycji,
+   * czyli 0,65 na sekunde. Ustawienie tempa nie bylo ograniczeniem -
+   * byla nim ODPOWIEDZ API. Kazda pozycja to okolo 1,5 sekundy
+   * czekania, bo przerwa liczy sie od poczatku zapytania, wiec gdy
+   * zapytanie trwa dluzej niz przerwa, nie czekamy w ogole.
+   *
+   * Podkrecanie --na-sekunde nic by nie dalo, skoro i tak nie
+   * nadazamy. Dziala za to kilka zapytan naraz: dziury po czekaniu
+   * wypelnia inna pozycja, a laczne tempo pilnuje wspolna brama.
+   *
+   * UWAGA NA ZNACZENIE --na-sekunde: brama przepuszcza POZYCJE, a nie
+   * zapytania. Jedna pozycja to od jednego do trzech zapytan (oid,
+   * numer, tytul), wiec faktyczny ruch moze byc do trzech razy
+   * wiekszy. Prawdziwym zabezpieczeniem jest hamulec na odmowach
+   * ponizej, nie ta liczba.
+   */
+  const ROWNOLEGLE = Math.max(1, Math.min(Number(arg.get('rownolegle') ?? 6), 32));
+  console.log(`Rownolegle   : ${ROWNOLEGLE} pozycji naraz`);
+
+  let nastepnyStart = Date.now();
+  async function bramaTempa() {
+    const teraz = Date.now();
+    const kiedy = Math.max(teraz, nastepnyStart);
+    nastepnyStart = kiedy + odstepMs;
+    if (kiedy > teraz) await czekaj(kiedy - teraz);
+  }
+
   while (lista.length > 0 && !budzetWyczerpany) {
-    for (const k of lista) {
-      if (Date.now() > koniec) {
-        console.log('\nBudzet czasu wyczerpany - konczę.');
-        budzetWyczerpany = true;
-        break;
-      }
+    const biezaca = lista;
+    let nastepny = 0;
 
-      widziane.add(k.id);
-      const start = Date.now();
+    async function robotnik() {
+      for (;;) {
+        if (budzetWyczerpany) return;
 
-      let ile = 0;
-      try {
-        ile = await dociagnijOferty(
-          {
-            id: k.id, isbn: k.isbn, tytul: k.tytul, autor: k.autor_tekst,
-            bbOid: k.bb_oid, apiSprawdzone: k.api_sprawdzone, klikniete: k.klikniete,
-          },
-          true, // przebieg nocny dziala takze przy wylaczonym dociaganiu
-          true  // niepowodzenia API maja tu wylecieć, nie zniknac
-        );
-        niepowodzenPodRzad = 0;
-      } catch (e) {
-        if (!(e instanceof BladApi)) throw e;
-
-        niepowodzenPodRzad++;
-        niepowodzenRazem++;
-        console.log(
-          `  API odmowilo (${e.powod}) przy "${k.tytul.slice(0, 40)}" ` +
-          `- ${niepowodzenPodRzad} pod rzad`
-        );
-
-        if (niepowodzenPodRzad >= POD_RZAD_DO_PRZERWANIA) {
-          console.log('');
-          console.log(`>>> ${POD_RZAD_DO_PRZERWANIA} ODMOW POD RZAD - KONCZE`);
-          console.log('>>> To nie wyglada na przypadek, tylko na limit zapytan.');
-          console.log(`>>> Zmniejsz --na-sekunde (teraz ${naSekunde}) i powtorz.`);
-          console.log('>>> Pozycje, ktore oberwaly, nie zostaly oznaczone jako');
-          console.log('>>> sprawdzone, wiec wracaja do kolejki.');
-          przerwaneLimitem = true;
+        if (Date.now() > koniec) {
+          if (!budzetWyczerpany) console.log('\nBudzet czasu wyczerpany - konczę.');
           budzetWyczerpany = true;
-          break;
+          return;
         }
 
-        const uplyneloB = Date.now() - start;
-        if (uplyneloB < odstepMs) await czekaj(odstepMs - uplyneloB);
-        continue;
+        const i = nastepny++;
+        if (i >= biezaca.length) return;
+        const k = biezaca[i];
+
+        widziane.add(k.id);
+        await bramaTempa();
+
+        try {
+          const ile = await dociagnijOferty(
+            {
+              id: k.id, isbn: k.isbn, tytul: k.tytul, autor: k.autor_tekst,
+              bbOid: k.bb_oid, apiSprawdzone: k.api_sprawdzone, klikniete: k.klikniete,
+            },
+            true, // przebieg nocny dziala takze przy wylaczonym dociaganiu
+            true  // niepowodzenia API maja tu wylecieć, nie zniknac
+          );
+          niepowodzenPodRzad = 0;
+          zrobione++;
+          if (ile > 0) { zOfertami++; dopisanych += ile; }
+
+          if (zrobione % 100 === 0) {
+            const minutyZostalo = Math.max(0, Math.round((koniec - Date.now()) / 60000));
+            console.log(
+              `  ${zrobione} odpytanych  z ofertami: ${zOfertami}  ` +
+              `dopisanych: ${dopisanych}  zostalo ${minutyZostalo} min`
+            );
+          }
+        } catch (e) {
+          if (!(e instanceof BladApi)) throw e;
+
+          niepowodzenPodRzad++;
+          niepowodzenRazem++;
+          console.log(
+            `  API odmowilo (${e.powod}) przy "${k.tytul.slice(0, 40)}" ` +
+            `- ${niepowodzenPodRzad} pod rzad`
+          );
+
+          if (niepowodzenPodRzad >= POD_RZAD_DO_PRZERWANIA) {
+            console.log('');
+            console.log(`>>> ${POD_RZAD_DO_PRZERWANIA} ODMOW POD RZAD - KONCZE`);
+            console.log('>>> To nie wyglada na przypadek, tylko na limit zapytan.');
+            console.log(`>>> Zmniejsz --rownolegle (teraz ${ROWNOLEGLE})`);
+            console.log(`>>> albo --na-sekunde (teraz ${naSekunde}) i powtorz.`);
+            console.log('>>> Pozycje, ktore oberwaly, nie zostaly oznaczone jako');
+            console.log('>>> sprawdzone, wiec wracaja do kolejki.');
+            przerwaneLimitem = true;
+            budzetWyczerpany = true;
+            return;
+          }
+        }
       }
-
-      zrobione++;
-      if (ile > 0) { zOfertami++; dopisanych += ile; }
-
-      if (zrobione % 100 === 0) {
-        const minutyZostalo = Math.max(0, Math.round((koniec - Date.now()) / 60000));
-        console.log(
-          `  ${zrobione} odpytanych  z ofertami: ${zOfertami}  ` +
-          `dopisanych: ${dopisanych}  zostalo ${minutyZostalo} min`
-        );
-      }
-
-      // Odstep liczony od POCZATKU zapytania: gdy API odpowiada wolno,
-      // nie dokladamy do tego jeszcze pelnej przerwy.
-      const uplynelo = Date.now() - start;
-      if (uplynelo < odstepMs) await czekaj(odstepMs - uplynelo);
     }
+
+    await Promise.all(Array.from({ length: ROWNOLEGLE }, () => robotnik()));
 
     if (budzetWyczerpany) break;
 
@@ -208,6 +241,9 @@ async function main() {
   if (przerwaneLimitem) console.log('PRZERWANE   : limit zapytan API');
   console.log(`Porcji       : ${porcji}`);
   console.log(`Odmow API    : ${niepowodzenRazem}  (nieoznaczone, wroca do kolejki)`);
+  const sekundRazem = Math.max(1, (Date.now() - (koniec - minut * 60_000)) / 1000);
+  console.log(`Realne tempo : ${(zrobione / sekundRazem).toFixed(2)} pozycji/s` +
+              `  (ustawione ${naSekunde}/s przy ${ROWNOLEGLE} naraz)`);
   console.log(`Odpytanych   : ${zrobione}`);
   console.log(`Z ofertami   : ${zOfertami}`);
   console.log(`Dopisanych   : ${dopisanych}`);

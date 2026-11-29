@@ -18,9 +18,13 @@ on:
         required: false
         default: '50'
       na_sekunde:
-        description: 'Ile zapytan na sekunde (stara wersja zmierzyla limit ~1,4/s)'
+        description: 'Ile POZYCJI na sekunde (jedna pozycja to 1-3 zapytania)'
         required: false
-        default: '1.5'
+        default: '4'
+      rownolegle:
+        description: 'Ile pozycji naraz (bez tego tempo ogranicza odpowiedz API, nie ustawienie)'
+        required: false
+        default: '6'
       probny:
         description: 'Tryb probny - pokaz liste, nie zapisuj (tak/nie)'
         required: false
@@ -72,4 +76,4 @@ jobs:
         run: |
           PROBNY=""
           if [ "${{ inputs.probny }}" = "tak" ]; then PROBNY="--probny"; fi
-          npm run podgrzej -- --minut=${{ inputs.minut || 50 }} --na-sekunde=${{ inputs.na_sekunde || 1.5 }} $PROBNY
+          npm run podgrzej -- --minut=${{ inputs.minut || 50 }} --na-sekunde=${{ inputs.na_sekunde || 4 }} --rownolegle=${{ inputs.rownolegle || 6 }} $PROBNY
