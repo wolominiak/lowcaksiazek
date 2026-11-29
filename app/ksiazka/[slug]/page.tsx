@@ -31,7 +31,12 @@ type KsiazkaPelna = {
   isbn: string | null;
   rok: number | null;
   wydawnictwa: { slug: string; nazwa: string } | null;
-  kategorie: { slug: string; nazwa: string } | null;
+  /*
+   * Gatunek idzie przez tabele laczaca, tak jak autorzy - katalog ma
+   * ksiazka_kategoria od poczatku. Bierzemy pierwszy wpis: feedy
+   * daja jeden gatunek na pozycje.
+   */
+  ksiazka_kategoria: { kategorie: { slug: string; nazwa: string } | null }[] | null;
   cena_min: number | null;
   ofert: number;
   formaty: string[] | null;
@@ -59,7 +64,7 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
     .select(
       'id, slug, tytul, podtytul, autor_tekst, okladka_url, opis, isbn, rok, ' +
         'cena_min, ofert, formaty, indeksowalna, bb_oid, ceny_sprawdzone, api_sprawdzone, klikniete, ' +
-      'wydawnictwa(slug, nazwa), kategorie(slug, nazwa), ' +
+      'wydawnictwa(slug, nazwa), ksiazka_kategoria(kategorie(slug, nazwa)), ' +
       'ksiazka_autor(kolejnosc, autorzy(slug, nazwa)), ' +
         'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, logo_url, abonament))'
     )
@@ -203,6 +208,9 @@ export default async function StronaKsiazki({
     abonament: o.sklepy?.abonament ?? false,
   }));
   const grupy = pogrupuj(doWidoku);
+
+  // Feedy daja jeden gatunek na pozycje, wiec bierzemy pierwszy wpis.
+  const gatunek = k.ksiazka_kategoria?.find((x) => x.kategorie)?.kategorie ?? null;
 
   /*
    * DOCIAGNIECIE OFERT PRZY PIERWSZYM WEJSCIU.
@@ -370,7 +378,7 @@ export default async function StronaKsiazki({
         *
         * Pokazujemy sekcje tylko wtedy, gdy mamy co w niej napisac.
         */}
-      {k.wydawnictwa || k.kategorie || k.rok || k.isbn ? (
+      {k.wydawnictwa || gatunek || k.rok || k.isbn ? (
         <section className="mt-12 max-w-[62ch]">
           <h2
             className="display border-b pb-3 text-sm font-semibold"
@@ -392,15 +400,15 @@ export default async function StronaKsiazki({
                 </dd>
               </>
             ) : null}
-            {k.kategorie ? (
+            {gatunek ? (
               <>
                 <dt style={{ color: 'var(--tekst-2)' }}>Gatunek</dt>
                 <dd>
                   <Link
-                    href={`/kategoria/${k.kategorie.slug}`}
+                    href={`/kategoria/${gatunek.slug}`}
                     className="hover:underline underline-offset-4"
                   >
-                    {k.kategorie.nazwa}
+                    {gatunek.nazwa}
                   </Link>
                 </dd>
               </>

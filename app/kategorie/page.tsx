@@ -18,6 +18,9 @@ export default async function Kategorie() {
   const { data, error } = await baza
     .from('kategorie')
     .select('slug, nazwa, ksiazek')
+    // Tabela kategorii jest drzewem. Gatunki z feedow sa plaskie,
+    // czyli siedza w korzeniach - tylko one maja wlasne strony.
+    .is('rodzic_id', null)
     .order('ksiazek', { ascending: false })
     .order('nazwa')
     .limit(300);

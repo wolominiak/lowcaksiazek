@@ -15,6 +15,7 @@ async function kategoria(slug: string): Promise<Kategoria | null> {
   const { data } = await baza
     .from('kategorie')
     .select('slug, nazwa, ksiazek')
+    .is('rodzic_id', null)
     .eq('slug', slug)
     .maybeSingle();
   return (data as Kategoria | null) ?? null;

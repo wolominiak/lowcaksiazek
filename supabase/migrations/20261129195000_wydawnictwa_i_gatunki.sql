@@ -12,24 +12,18 @@
 alter table public.import_oferty
   add column if not exists gatunek text not null default '';
 
-create table if not exists public.kategorie (
-  id        bigserial primary key,
-  slug      text not null unique,
-  nazwa     text not null,
-  ksiazek   integer not null default 0,
-  utworzono timestamptz not null default now()
-);
+-- UWAGA: tabela kategorie ISTNIALA juz w schemacie, jako drzewo
+-- z rodzic_id. Pierwotna wersja tej migracji probowala zalozyc wlasna
+-- i przeszla bez bledu, bo "if not exists" milczy przy niezgodnosci.
+-- Poprawka w 20261129200500. Tu zostaje sama polityka odczytu.
 
 alter table public.kategorie enable row level security;
 drop policy if exists "kategorie do odczytu" on public.kategorie;
 create policy "kategorie do odczytu" on public.kategorie
   for select to anon, authenticated using (true);
 
-alter table public.ksiazki
-  add column if not exists kategoria_id bigint references public.kategorie(id);
-
-create index if not exists ksiazki_kategoria on public.ksiazki (kategoria_id)
-  where kategoria_id is not null;
+-- Powiazanie ksiazki z gatunkiem idzie przez istniejaca tabele
+-- ksiazka_kategoria, nie przez kolumne. Patrz 20261129200500.
 
 -- Liczniki obu spisow. Licza sie raz, po imporcie, a nie przy kazdej
 -- odslonie - ta sama zasada co przy liczbach na stronie glownej,
