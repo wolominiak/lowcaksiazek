@@ -19,6 +19,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { REJESTR, zRekordu, type Oferta } from '../lib/feedy';
 import { czytajRekordy } from '../lib/feed-czytnik';
+import { toLimitCzasu, toPrzejsciowy, czekaj, zPonawianiem } from '../lib/ponawianie';
 
 const arg = new Map<string, string>();
 for (const a of process.argv.slice(2)) {
@@ -69,10 +70,6 @@ const POD_RZAD_BY_ROSNAC = 4;
 
 type WynikPorcji = { zrobione: number; pozostalo: number };
 
-function toLimitCzasu(komunikat: string): boolean {
-  return /statement timeout|canceling statement/i.test(komunikat);
-}
-
 /**
  * PETLA PORCJI, KTORA SAMA DOBIERA WIELKOSC.
  *
@@ -106,6 +103,12 @@ async function wPorcjach(
     const { wynik, blad } = await wywolaj(porcja);
 
     if (blad) {
+      if (toPrzejsciowy(blad)) {
+        const skrot = blad.replace(/\s+/g, ' ').slice(0, 80);
+        console.log(`  ${etykieta}: blad przejsciowy (${skrot}) - ponawiam za 10 s`);
+        await czekaj(10_000);
+        continue;
+      }
       if (toLimitCzasu(blad) && porcja > PORCJA_MIN) {
         porcja = Math.max(PORCJA_MIN, Math.floor(porcja / 2));
         podRzad = 0;
@@ -278,9 +281,14 @@ async function main() {
 
   async function oproznij() {
     if (!baza || bufor.length === 0) return;
-    const { error } = await baza.from('import_oferty').insert(bufor);
-    if (error) {
-      console.error('BLAD ZAPISU DO TABELI PRZEJSCIOWEJ:', error.message);
+
+    const blad = await zPonawianiem('zapis', 6, async () => {
+      const { error } = await baza.from('import_oferty').insert(bufor);
+      return error ? error.message : null;
+    });
+
+    if (blad) {
+      console.error('BLAD ZAPISU DO TABELI PRZEJSCIOWEJ:', blad);
       process.exit(1);
     }
     zapisanych += bufor.length;
@@ -391,6 +399,11 @@ async function main() {
     });
 
     if (error) {
+      if (toPrzejsciowy(error.message)) {
+        console.log('  blokada: blad przejsciowy - ponawiam za 10 s');
+        await czekaj(10_000);
+        continue;
+      }
       console.error('BLAD BLOKADY:', error.message);
       process.exit(1);
     }
@@ -411,7 +424,7 @@ async function main() {
     }
 
     console.log(`  czekam na blokade scalania - zajeta przez ${b?.przez ?? '?'}`);
-    await new Promise((r) => setTimeout(r, 15_000));
+    await czekaj(15_000);
   }
 
   console.log('\n--- SCALANIE Z KATALOGIEM ---');
