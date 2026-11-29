@@ -135,7 +135,7 @@ async function main() {
   console.log(`  - po tytule i autorze: ${stat.po_tytule}`);
   console.log(`odrzucone bez ceny    : ${stat.bez_ceny}`);
   console.log(`odrzucone bez danych  : ${stat.bez_identyfikacji}`);
-  console.log(`  odrzucone nie-ksiazki : ${stat.nie_ksiazka.toLocaleString('pl-PL')}`);
+  console.log(`odrzucone nie-ksiazki : ${stat.nie_ksiazka.toLocaleString("pl-PL")}  (dzial sklepu: muzyka, film, zabawki)`);
   console.log(`czas pobierania       : ${sekundy(start)}`);
 
   if (PROBNY) {
