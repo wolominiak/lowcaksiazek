@@ -296,3 +296,37 @@ begin
     n := public.scal_plany();
     etap := 'ofert oznaczonych jako abonament'; ile := n; return next;
 end $function$;
+
+
+-- ──────────────────────────────────────────────────────────────────
+-- POPRAWKA: scal_sklepy przy milionie rekordow
+--
+-- Pierwsza wersja liczyla slug_ksiazki() dla KAZDEGO rekordu tabeli
+-- przejsciowej. Przy feedzie Empika to milion wywolan funkcji
+-- tekstowej i przekroczony limit czasu zapytania - import przerywal
+-- sie na "canceling statement due to statement timeout", zanim
+-- cokolwiek scalil. Przy poprzednich feedach, stukrotnie mniejszych,
+-- miescilo sie bez sladu problemu.
+--
+-- Teraz najpierw wyciagamy ROZNE nazwy sklepow, a funkcje liczymy
+-- dla kilku wartosci zamiast dla miliona. W feedzie Empika rozna
+-- nazwa jest dokladnie jedna.
+-- ──────────────────────────────────────────────────────────────────
+create or replace function public.scal_sklepy()
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare n bigint;
+begin
+    insert into public.sklepy (slug, nazwa)
+    select public.slug_ksiazki(s.sklep), s.sklep
+      from (select distinct i.sklep from public.import_oferty i where i.sklep <> '') s
+    on conflict (slug) do nothing;
+
+    get diagnostics n = row_count;
+    return n;
+end $$;
+
+grant execute on function public.scal_sklepy() to service_role;
