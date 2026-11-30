@@ -130,16 +130,24 @@ async function jedenFeed(klucz: string, ile: number): Promise<void> {
   if (ileKategorii > 0) {
     const lista = [...kategorie.entries()].sort((a, b) => b[1].ile - a[1].ile);
     console.log(`KATEGORIE W PIERWSZYCH ${stat.przejrzanych} REKORDACH`);
-    console.log('-'.repeat(74));
-    console.log(kropki('ile', 8) + kropki('nr', 5) + kropki('kategoria', 30) + 'przyklad');
-    console.log('-'.repeat(74));
-    for (const [nazwa, w] of lista.slice(0, 60)) {
+    console.log('-'.repeat(118));
+    /*
+     * Szeroka kolumna na kategorie jest tu konieczna.
+     *
+     * Przy 30 znakach "Ksiazki / Dla dzieci / Zabawki drewniane"
+     * urywalo sie na "Ksiazki / Dla dzieci /" - czyli gubilo
+     * dokladnie ten czlon, dla ktorego sie w to patrzy. To po nim
+     * poznajemy zabawke stojaca w dziale ksiazkowym.
+     */
+    console.log(kropki('ile', 8) + kropki('nr', 5) + kropki('kategoria', 62) + 'przyklad');
+    console.log('-'.repeat(118));
+    for (const [nazwa, w] of lista.slice(0, 80)) {
       console.log(
         kropki(String(w.ile), 8) + kropki(w.prefiks, 5) +
-        kropki(nazwa, 30) + kropki(w.przyklad, 30)
+        kropki(nazwa, 62) + kropki(w.przyklad, 40)
       );
     }
-    console.log('-'.repeat(74));
+    console.log('-'.repeat(118));
     console.log(`roznych kategorii: ${lista.length}`);
     console.log('Kolumna "nr" to pierwsze trzy cyfry numeru: 978/979 = ksiazka.');
     return;
