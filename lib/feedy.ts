@@ -87,6 +87,20 @@ export type Feed = {
   rok?: string | string[];
   /** Gdzie lezy wydawca, np. 'pole:Wydawnictwo'. */
   wydawnictwo?: string | string[];
+  /**
+   * Przepuszczaj tylko rekordy z numerem ksiazkowym (ISBN).
+   *
+   * Dla sklepow, ktore trzymaja zabawki i ksiazki pod tymi samymi
+   * kategoriami. dadada ma plaskie dzialy - "Beletrystyka",
+   * "Zabawki", "Puzzle" - ale pcha tez pchacze i przytulanki do
+   * "Dla dzieci", czego po kategorii nie da sie odroznic. Numer da
+   * sie: 2 058 takich pozycji mialo EAN zamiast ISBN-u.
+   *
+   * Koszt: tracimy oferty dadada przy ksiazkach, ktore same maja
+   * w tym feedzie zly numer. Bylo ich 339 i WSZYSTKIE sa w katalogu
+   * z innych ksiegarn, wiec tracimy jedna oferte, nie pozycje.
+   */
+  wymagajNumeruKsiazki?: boolean;
 };
 
 export const REJESTR: Record<string, Feed> = {
@@ -174,6 +188,7 @@ export const REJESTR: Record<string, Feed> = {
     url: 'https://dadada.pl/BuyBox/products-vpbtzF9S.xml',
     sklep: 'dadada.pl',
     format: 'auto',
+    wymagajNumeruKsiazki: true,
     isbn: ['pole:ISBN', 'pole:EAN', 'atrybut:ISBN', 'atrybut:EAN'],
     autor: 'pole:Autor',
   },
@@ -534,6 +549,35 @@ const PRZEDMIOTY_NIE_KSIAZKI = [
   'artykuly papiernicze', 'przybory', 'akcesoria',
 ];
 
+/**
+ * Czy numer wyglada na numer KSIAZKI, a nie dowolnego towaru.
+ *
+ * ISBN-10 ma dziesiec znakow i moze zaczynac sie od czegokolwiek -
+ * "0" to prefiks angielski, "83" polski, "2" francuski. ISBN-13 ma
+ * trzynascie i ZAWSZE zaczyna sie od 978 albo 979; kazdy inny
+ * trzynastocyfrowy numer to zwykly EAN, czyli towar.
+ *
+ * Sama lista prefiksow by nie wystarczyla: "0071662446109" zaczyna
+ * sie od zera jak ISBN-10, ale ma trzynascie cyfr, wiec jest EAN-em
+ * kolorowanki CRAYOLA.
+ */
+export function numerKsiazkowy(numer: string): boolean {
+  const n = numer.replace(/[^0-9Xx]/g, '');
+  /*
+   * Prefiks 978/979 to "Bookland" - GS1 trzyma go wylacznie dla
+   * ksiazek, wiec zaden towar go nie ma i dlugosc jest nieistotna.
+   * To wazne, bo feedy gubia i dubluja cyfry: "Historia
+   * i terazniejszosc LO cz.2" ma w dadada czternascie cyfr,
+   * "Turlututu, gdzie jestes?" dwanascie, "PUS Licze w pamieci 3"
+   * dwanascie. Reguła liczaca tylko dlugosc wywalila te trzy
+   * i jeszcze szesc innych prawdziwych ksiazek - zlapalem to na
+   * probce przed zapisem.
+   */
+  if (n.startsWith('978') || n.startsWith('979')) return true;
+  // ISBN-10 moze zaczynac sie od czegokolwiek, wiec zostaje dlugosc.
+  return n.length === 10;
+}
+
 export function toKsiazka(kategoria: string): boolean {
   const k = kategoria.toLowerCase().trim();
   if (!k) return true; // brak kategorii nie jest dowodem winy
@@ -654,8 +698,25 @@ export function zRekordu(
   const format =
     f.format === 'auto' ? rozpoznajFormat(url, `${kategoria} ${wskazowka}`, pola) : f.format;
 
-  // Autorzy bywaja rozdzieleni kreska - bierzemy pierwszego.
   if (!toKsiazka(kategoria)) {
+    return { oferta: null, powod: 'nie_ksiazka' };
+  }
+
+  /*
+   * Druga brama: numer. Dziala tylko tam, gdzie kategoria nie
+   * wystarcza, bo sklep trzyma zabawki i ksiazki pod tymi samymi
+   * dzialami. Patrz komentarz przy wymagajNumeruKsiazki.
+   *
+   * AUDIOBOOKI SA WYLACZONE. Audiobook na plycie to wydawnictwo
+   * fonograficzne i ma EAN, nie ISBN - zupelnie legalnie. Brama
+   * zlapalaby 55 pozycji dadada, a wsrod nich "Latarnika"
+   * Sienkiewicza, "Silaczke" Zeromskiego, "ABC" Orzeszkowej
+   * i basnie Andersena. Przechodzi za to z dziesiec plyt
+   * muzycznych ("Dzem - Single", "Polskie Ballady Rockowe") -
+   * te poznac po autorze w postaci kodu katalogowego "CDC 126"
+   * i czysci sie je osobno, bo to inna reguła niz numer.
+   */
+  if (f.wymagajNumeruKsiazki && format !== 'audiobook' && !numerKsiazkowy(isbn)) {
     return { oferta: null, powod: 'nie_ksiazka' };
   }
 

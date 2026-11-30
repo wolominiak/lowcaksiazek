@@ -319,6 +319,77 @@ const PRZYPADKI: Przypadek[] = [
           </o></offers>`,
     oczekiwane: { format: 'audiobook' },
   },
+  {
+    /*
+     * ISBN-10 MUSI przejsc przez brame numeru. Pierwsza wersja reguly
+     * sprawdzala prefiks ("97[89]|83|84") i wywalilaby kazdy ISBN-10
+     * zaczynajacy sie inaczej - angielski od "0", francuski od "2".
+     * Dlatego decyduje dlugosc razem z prefiksem, a nie sam prefiks.
+     */
+    nazwa: 'dadada: ISBN-10 przechodzi brame numeru',
+    klucz: 'dadada',
+    xml: `<offers><o url="https://dadada.pl/p/8" price="24.90">
+            <name>Lalka</name>
+            <cat>Beletrystyka</cat>
+            <attrs><a name="ISBN">8324160841</a><a name="Autor">Bolesław Prus</a></attrs>
+          </o></offers>`,
+    oczekiwane: { isbn: '8324160841', tytul: 'Lalka' },
+  },
+  {
+    /*
+     * Audiobook na plycie ma EAN i to jest poprawne - plyta to
+     * wydawnictwo fonograficzne. Brama numeru musi go przepuscic,
+     * inaczej z katalogu wypada "Latarnik" Sienkiewicza i 44 inne
+     * prawdziwe nagrania.
+     */
+    nazwa: 'dadada: audiobook z EAN-em przechodzi (plyta nie ma ISBN-u)',
+    klucz: 'dadada',
+    xml: `<offers><o url="https://dadada.pl/p/13" price="29.90">
+            <name>Latarnik audiobook</name>
+            <cat>Audiobooki</cat>
+            <attrs><a name="EAN">5907465148160</a><a name="Autor">Henryk Sienkiewicz</a></attrs>
+          </o></offers>`,
+    oczekiwane: { format: 'audiobook' },
+  },
+  {
+    /*
+     * Feedy gubia i dubluja cyfry w ISBN-ie. Prefiks 978 jest
+     * wiarygodny sam, bo GS1 trzyma go wylacznie dla ksiazek -
+     * dlatego dlugosc go nie dotyczy.
+     */
+    nazwa: 'dadada: ISBN z literowka (12 cyfr od 978) przechodzi',
+    klucz: 'dadada',
+    xml: `<offers><o url="https://dadada.pl/p/14" price="34.90">
+            <name>Turlututu, gdzie jesteś? TW</name>
+            <cat>Dla dzieci i młodzieży</cat>
+            <attrs><a name="ISBN">978836965199</a><a name="Autor">Hervé Tullet</a></attrs>
+          </o></offers>`,
+    oczekiwane: { isbn: '978836965199' },
+  },
+  {
+    nazwa: 'dadada: ISBN-10 angielski (od zera) tez przechodzi',
+    klucz: 'dadada',
+    xml: `<offers><o url="https://dadada.pl/p/9" price="59.00">
+            <name>A Practical Grammar of English</name>
+            <cat>Nauka języków obcych</cat>
+            <attrs><a name="ISBN">0071662448</a><a name="Autor">John Smith</a></attrs>
+          </o></offers>`,
+    oczekiwane: { isbn: '0071662448' },
+  },
+  {
+    /*
+     * Brama numeru jest WLACZANA per feed. Sklepy z porzadnymi
+     * kategoriami nie moga jej dostac rykoszetem, bo maja w katalogu
+     * ksiazki bez ISBN-u - rozpoznawane po tytule i autorze.
+     */
+    nazwa: 'taniaksiazka: brak bramy numeru, EAN przechodzi',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="u" price="30"><name>Coś bez ISBN-u</name>
+            <cat><![CDATA[Książki / Literatura piękna]]></cat>
+            <attrs><a name="ISBN">5905214979027</a><a name="Autor">Jan Kowalski</a></attrs>
+          </o></offers>`,
+    oczekiwane: { tytul: 'Coś bez ISBN-u' },
+  },
 ];
 
 type Odrzucenie = { nazwa: string; klucz: keyof typeof REJESTR; xml: string; powod: string };
@@ -337,6 +408,47 @@ const ODRZUCENIA: Odrzucenie[] = [
             <cat><![CDATA[Książki / Dla dzieci / Zabawki drewniane]]></cat>
             <name>Pchacz kucyk</name>
             <attrs><a name="EAN">5901234567890</a><a name="Autor">brak</a></attrs>
+          </o></offers>`,
+    powod: 'nie_ksiazka',
+  },
+  {
+    /*
+     * DLACZEGO TO JEST NAJWAZNIEJSZY TEST W TYM PLIKU.
+     *
+     * dadada ma kategorie PLASKIE - jednoczlonowe "Beletrystyka",
+     * "Zabawki", "Dla dzieci i mlodziezy" - wiec zadna poprawka
+     * w toKsiazka tego nie zlapie. Kolorowanka welwetowa, pociag
+     * drewniany i recznik kuchenny mialy dzial KSIAZKOWY i staly
+     * w zakladce Nowosci. 2 058 takich pozycji.
+     *
+     * Odroznia je numer: EAN zamiast ISBN-u.
+     */
+    nazwa: 'dadada: towar w dziale ksiazkowym - odrzucony po numerze (EAN)',
+    klucz: 'dadada',
+    xml: `<offers><o url="https://dadada.pl/p/10" price="18.99">
+            <name>Kolorowanka Welwetowa 47x35 Kocur</name>
+            <cat>Dla dzieci i młodzieży</cat>
+            <attrs><a name="EAN">5901234567890</a><a name="Autor">brak</a></attrs>
+          </o></offers>`,
+    powod: 'nie_ksiazka',
+  },
+  {
+    nazwa: 'dadada: trzynascie cyfr nie od 978/979 to EAN, nie ISBN',
+    klucz: 'dadada',
+    xml: `<offers><o url="https://dadada.pl/p/11" price="12.50">
+            <name>Kredki ołówkowe 24 szt. CRAYOLA</name>
+            <cat>Lektury i pomoce szkolne</cat>
+            <attrs><a name="EAN">0071662446109</a><a name="Autor">brak</a></attrs>
+          </o></offers>`,
+    powod: 'nie_ksiazka',
+  },
+  {
+    nazwa: 'dadada: bez zadnego numeru - odrzucone (Gry planszowe, Puzzle)',
+    klucz: 'dadada',
+    xml: `<offers><o url="https://dadada.pl/p/12" price="49.99">
+            <name>Puzzle 1000 Uroczy zakątek TREFL</name>
+            <cat>Dla dzieci i młodzieży</cat>
+            <attrs><a name="Autor">TREFL</a></attrs>
           </o></offers>`,
     powod: 'nie_ksiazka',
   },
