@@ -165,6 +165,21 @@ const PRZYPADKI: Przypadek[] = [
     oczekiwane: { rok: null },
   },
   {
+    /*
+     * A tu NIE WOLNO odrzucic: "sport" i "gry" sa normalnymi tematami
+     * ksiazek, choc stoja na liscie dzialow nieksiazkowych. Dlatego
+     * lista dla glebszych czlonow jest osobna i wasza.
+     */
+    nazwa: 'Ksiazka o sporcie NIE jest odrzucana',
+    klucz: 'taniaksiazka',
+    xml: `<offers><o url="https://taniaksiazka.pl/p/90" price="39.99">
+            <cat><![CDATA[Książki / Sport / Piłka nożna]]></cat>
+            <name>Historia futbolu</name>
+            <attrs><a name="EAN">9788324199990</a><a name="Autor">A B</a></attrs>
+          </o></offers>`,
+    oczekiwane: { gatunek: 'Sport' },
+  },
+  {
     nazwa: 'Gatunek: pierwszy czlon po ogolnym "Ksiazki" (ukosnik)',
     klucz: 'taniaksiazka',
     xml: `<offers><o url="https://taniaksiazka.pl/p/20" price="19.99">
@@ -309,6 +324,22 @@ const PRZYPADKI: Przypadek[] = [
 type Odrzucenie = { nazwa: string; klucz: keyof typeof REJESTR; xml: string; powod: string };
 
 const ODRZUCENIA: Odrzucenie[] = [
+  {
+    /*
+     * Zabawka pod dzialem ksiazkowym. Przed poprawka toKsiazka
+     * konczyla sprawdzanie na pierwszym czlonie "Ksiazki" i wpuszczala
+     * do katalogu "Pchacz kucyk", "Metalowa petla motoryczna"
+     * i "Tablet LCD do rysowania" - staly potem w zakladce Nowosci.
+     */
+    nazwa: 'Zabawka w dziale ksiazkowym - odrzucona mimo "Ksiazki" na poczatku',
+    klucz: 'dadada',
+    xml: `<offers><o url="https://dadada.pl/pchacz-kucyk,p1176424" price="22.93">
+            <cat><![CDATA[Książki / Dla dzieci / Zabawki drewniane]]></cat>
+            <name>Pchacz kucyk</name>
+            <attrs><a name="EAN">5901234567890</a><a name="Autor">brak</a></attrs>
+          </o></offers>`,
+    powod: 'nie_ksiazka',
+  },
   {
     nazwa: 'Bez numeru, bez tytulu i bez autora - odrzucone',
     klucz: 'taniaksiazka',

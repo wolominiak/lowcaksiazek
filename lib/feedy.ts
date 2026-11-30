@@ -518,13 +518,43 @@ const DZIALY_NIEKSIAZKOWE = [
   'puzzle', 'klocki', 'artykuly',
 ];
 
+/*
+ * Slowa, ktore wykluczaja ksiazke TAKZE wewnatrz dzialu ksiazkowego.
+ *
+ * Lista jest celowo WASKA. DZIALY_NIEKSIAZKOWE zawiera miedzy innymi
+ * "sport" i "gry", ktore na glebszym poziomie sa normalnymi tematami
+ * ksiazek ("Ksiazki / Sport"). Tutaj moga byc tylko rzeczy, ktore
+ * nazywaja PRZEDMIOT, a nie temat - zadna ksiazka nie nazywa sie
+ * dzialem "pchacze".
+ */
+const PRZEDMIOTY_NIE_KSIAZKI = [
+  'zabawk', 'maskotk', 'pluszak', 'przytulank', 'lalki', 'lalka',
+  'figurk', 'klocki', 'pchacz', 'grzechotk', 'ukladank',
+  'piornik', 'plecak', 'tornistr', 'artykuly szkolne',
+  'artykuly papiernicze', 'przybory', 'akcesoria',
+];
+
 export function toKsiazka(kategoria: string): boolean {
   const k = kategoria.toLowerCase().trim();
   if (!k) return true; // brak kategorii nie jest dowodem winy
 
-  // Bierzemy PIERWSZY czlon sciezki - to on mowi o dziale sklepu.
-  // "Ksiazki > Sztuka > Malarstwo" kontra "Muzyka > Nowe brzmienia".
-  const dzial = k.split(/[>\/|]/)[0].trim();
+  const czlony = k.split(/[>\/|]/).map((c) => c.trim()).filter(Boolean);
+  const dzial = czlony[0] ?? '';
+
+  /*
+   * Dzial ksiazkowy NIE konczy sprawdzania.
+   *
+   * Tu siedzial blad: przy pierwszym czlonie "Ksiazki" funkcja
+   * zwracala true i nie patrzyla glebiej. Sklep dadada trzyma
+   * zabawki pod dzialem ksiazkowym, wiec "Pchacz kucyk", "Metalowa
+   * petla motoryczna" i "Tablet LCD do rysowania" weszly do katalogu
+   * jako ksiazki i staly w zakladce Nowosci.
+   */
+  const przedmiot = czlony.slice(1).some((c) =>
+    PRZEDMIOTY_NIE_KSIAZKI.some((z) => c.includes(z))
+  );
+  if (przedmiot) return false;
+
   if (dzial.startsWith('ksia') || dzial.startsWith('ebook') ||
       dzial.startsWith('audiobook') || dzial.startsWith('podreczniki') ||
       dzial.startsWith('literatura') || dzial.startsWith('komiks')) {
