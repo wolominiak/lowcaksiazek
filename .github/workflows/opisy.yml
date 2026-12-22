@@ -1,0 +1,65 @@
+# Opisy ksiazek z feedow do tabeli "opisy" (czyta ja bukoteka.pl).
+#
+# Pierwszy raz uruchom recznie: najpierw probnie, potem z odznaczonym
+# polem "probny". Harmonogram nie zapisze niczego, dopoki tabela jest pusta.
+
+name: Opisy ksiazek
+
+on:
+  schedule:
+    # Niedziela wieczorem - jedyna noc bez importu cen.
+    - cron: '41 22 * * 0'
+  workflow_dispatch:
+    inputs:
+      zrodlo:
+        description: 'Ksiegarnia'
+        required: true
+        type: choice
+        options:
+          - wszystkie
+          - swiatksiazki-bb-ksiazka
+          - taniaksiazka
+          - gandalf
+          - dadada
+          - publio
+          - empik
+      probny:
+        description: 'Tryb probny - tylko liczy opisy'
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: opisy
+  cancel-in-progress: false
+
+jobs:
+  opisy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalacja
+        run: npm ci
+      - name: Testy
+        run: npm run opisy:test
+      - name: Opisy
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ijdsmjsnnydmzpqgpfen.supabase.co
+          SUPABASE_KLUCZ_SERWEROWY: ${{ secrets.SUPABASE_KLUCZ_SERWEROWY }}
+          HARMONOGRAM: ${{ github.event.schedule }}
+          ZRODLO: ${{ inputs.zrodlo }}
+          PROBNY: ${{ inputs.probny }}
+        run: |
+          FLAGI="--zrodlo=${ZRODLO:-wszystkie}"
+          if [ -n "$HARMONOGRAM" ]; then
+            FLAGI="$FLAGI --harmonogram"
+          elif [ "$PROBNY" != "false" ]; then
+            FLAGI="$FLAGI --probny"
+          fi
+          echo "npm run opisy -- $FLAGI"
+          npm run opisy -- $FLAGI
