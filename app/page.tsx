@@ -26,7 +26,7 @@ export default async function Strona() {
   const [przyk, liczby, nowe, tanieEbooki, tanieAudio] = await Promise.all([
     baza.rpc('przyklad_rozrzutu'),
     baza.rpc('liczby_formatow'),
-    baza.rpc('ksiazki_formatu', { p_format: 'papier', p_porzadek: 'nowe', p_limit: 18 }),
+    baza.rpc('nowosci', { p_limit: 18 }),
     baza.rpc('ksiazki_formatu', { p_format: 'ebook', p_porzadek: 'cena', p_limit: 18, p_od_ceny: 5, p_do_ceny: 15 }),
     baza.rpc('ksiazki_formatu', { p_format: 'audiobook', p_porzadek: 'cena', p_limit: 18, p_od_ceny: 5, p_do_ceny: 25 }),
   ]);
@@ -107,7 +107,7 @@ export default async function Strona() {
       </nav>
 
       {listaNowe.length > 0 ? (
-        <Szyna tytul="Ostatnio dodane" wiecej="/format/papier?sort=nowe">
+        <Szyna tytul="Nowości" wiecej="/nowosci">
           {listaNowe.map((k) => <KartaOkladki key={k.slug} k={k} />)}
         </Szyna>
       ) : null}

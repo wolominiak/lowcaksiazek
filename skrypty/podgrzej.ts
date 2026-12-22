@@ -237,6 +237,10 @@ async function main() {
   const { error: bladLiczb } = await baza.rpc('odswiez_liczby_formatow');
   if (bladLiczb) console.error('Liczniki strony glownej: BLAD', bladLiczb.message);
 
+  const { data: ileNowosci, error: bladNowosci } = await baza.rpc('odswiez_nowosci');
+  if (bladNowosci) console.error('Nowosci: BLAD', bladNowosci.message);
+  else console.log(`Nowosci      : ${ileNowosci}`);
+
   console.log('-'.repeat(70));
   if (przerwaneLimitem) console.log('PRZERWANE   : limit zapytan API');
   console.log(`Porcji       : ${porcji}`);

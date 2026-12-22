@@ -651,6 +651,10 @@ async function main() {
     console.log(`  liczniki strony glownej: ${JSON.stringify(liczby)}`);
   }
 
+  const { data: ileNowosci, error: bladNowosci } = await baza!.rpc('odswiez_nowosci');
+  if (bladNowosci) console.error('  nowosci: BLAD', bladNowosci.message);
+  else console.log(`  nowosci: ${ileNowosci}`);
+
   console.log(`\nscalanie: ${sekundy(startScal)}, calosc: ${sekundy(start)}`);
 
   if (blokada) {
