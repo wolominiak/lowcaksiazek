@@ -40,6 +40,32 @@ const WINDOWS: Record<string, string> = {
   '\u0093': '\u201c', '\u0094': '\u201d', '\u0095': '-', '\u0096': '-', '\u0097': '-',
 };
 
+/**
+ * Usuwa to, co ksiegarnia dokleila pod opisem wydawcy.
+ *
+ * Swiat Ksiazki przy 55 tys. z 75 tys. ksiazek dopisuje tekst napisany
+ * przez AI ("Dla kogo jest ta ksiazka?", "Co zyskasz..."), a przy prawie
+ * wszystkich adres i telefon producenta. Czesc AI zaczyna sie wlasnym
+ * tytulem i akapitem, zawsze dokladnie dwie linie przed "Dla kogo".
+ */
+function bezDoklejek(tekst: string): string {
+  let linie = tekst.split('\n');
+  const gdzie = (wzor: RegExp) => linie.findIndex((l) => wzor.test(l));
+
+  const nota = /^Opis wygenerowany automatycznie .*AI/i;
+  const dlaKogo = gdzie(/^Dla kogo jest ta książka\?/i);
+  if (dlaKogo !== -1 && (gdzie(/^Co zyskasz dzięki tej publikacji/i) > dlaKogo || gdzie(nota) > dlaKogo)) {
+    linie = linie.slice(0, Math.max(0, dlaKogo - 2));
+  } else if (gdzie(nota) !== -1) {
+    // Tekst AI bez rozpoznawalnego poczatku: lepiej brak opisu niz zmyslony.
+    return '';
+  }
+
+  const producent = gdzie(/^Producent\/osoba odpowiedzialna/i);
+  if (producent !== -1) linie = linie.slice(0, producent);
+  return linie.join('\n').trim();
+}
+
 /** HTML ksiegarni na czysty tekst z akapitami. Zadnych znacznikow ani linkow. */
 export function oczyscOpis(html: string): string {
   let t = html;
@@ -55,6 +81,8 @@ export function oczyscOpis(html: string): string {
     .replace(/<li\b[^>]*>/gi, '\n- ')
     .replace(/<\/?(p|div|br|ul|ol|h[1-6]|li|blockquote|section|article)\b[^>]*>/gi, '\n')
     .replace(/<\/?[a-z!][^>]*>/gi, '')
+    // Znaczniki uciete w polowie: "</", "<str", '<p style="text-alig'
+    .replace(/<\/[a-z]*|<(?:p|br|b|i|e|em|s|str|strong|span|div|li|ul)?(?:\s[^\n<>]*)?(?=\n|$)/gi, '')
     .replace(/https?:\/\/\S+|www\.\S+/gi, '')
     .replace(/[\u00a0\u2007\u202f]/g, ' ')
     .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
@@ -63,6 +91,7 @@ export function oczyscOpis(html: string): string {
     .replace(/\n{2,}/g, '\n')
     .trim();
 
+  t = bezDoklejek(t);
   if (t.length > NAJDLUZSZY) {
     const ucieta = t.slice(0, NAJDLUZSZY);
     const koniec = Math.max(ucieta.lastIndexOf('. '), ucieta.lastIndexOf('.\n'), ucieta.lastIndexOf('? '), ucieta.lastIndexOf('! '));

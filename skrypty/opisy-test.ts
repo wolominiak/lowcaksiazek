@@ -48,6 +48,22 @@ async function main() {
   // Windows-1250 udajacy ISO-8859-2 (Ebookpoint)
   assert.equal(oczyscOpis(`${DLUGI} Lata 1882\u00961890, \u0084cytat\u0094.`), `${DLUGI} Lata 1882-1890, \u201ecytat\u201d.`);
 
+  // Swiat Ksiazki: doklejony tekst AI i dane producenta
+  const ai = ['Tytuł - podtytuł', 'Fascynująca publikacja, która przenosi czytelników.', 'Dla kogo jest ta książka?', '- Fani', 'Co zyskasz dzięki tej publikacji?', '- Emocje', 'Opis wygenerowany automatycznie na podstawie analizy cech publikacji przez system AI. Dalej.'];
+  const gpsr = ['Producent/osoba odpowiedzialna za bezpieczeństwo produktu', 'Firma', 'mail@firma.pl', '123456789'];
+  const br = (l: string[]) => l.join('<br>');
+  assert.equal(oczyscOpis(br([DLUGI, 'Drugi akapit.', ...ai, ...gpsr])), `${DLUGI}\nDrugi akapit.`);
+  assert.equal(oczyscOpis(br([DLUGI, ...gpsr])), DLUGI);
+  assert.equal(oczyscOpis(br([...ai, ...gpsr])), '');
+  assert.equal(oczyscOpis(br([DLUGI, ai[6]])), '');
+  // To samo pytanie w zwyklym opisie wydawcy zostaje
+  assert.equal(oczyscOpis(br([DLUGI, 'Dla kogo jest ta książka?', 'Dla rodziców.'])), `${DLUGI}\nDla kogo jest ta książka?\nDla rodziców.`);
+  // Dlugi tekst AI nie moze zostac dlatego, ze koniec wypadl za limitem
+  assert.equal(oczyscOpis(br([DLUGI, ai[0], ai[1], ai[2], ai[4], 'x '.repeat(4000), ai[6]])), DLUGI);
+  // Uciete znaczniki
+  assert.equal(oczyscOpis(`${DLUGI}<br><p style="text-alig`), DLUGI);
+  assert.equal(oczyscOpis(`${DLUGI} Kroniki</em. Dalej.</`), `${DLUGI} Kroniki. Dalej.`);
+
   // Numery
   assert.equal(isbn13('8374805536'), '9788374805537');
   assert.equal(isbn13('9788367029798'), null);
