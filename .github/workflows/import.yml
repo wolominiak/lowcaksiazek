@@ -1,7 +1,12 @@
 # Import feedu ksiegarni do katalogu.
 #
-# Uruchamiany recznie z zakladki Actions. Domyslnie w trybie PROBNYM -
-# zeby zapisac, trzeba swiadomie odznaczyc pole "probny".
+# Sam: co noc jedna ksiegarnia, pelny feed z zapisem (patrz "schedule").
+#
+# Recznie z zakladki Actions: domyslnie w trybie PROBNYM - zeby zapisac,
+# trzeba swiadomie odznaczyc pole "probny".
+#
+# GitHub wylacza harmonogramy w publicznym repo po 60 dniach bez zadnego
+# commita. Gdy importy ucichna, wejdz w Actions i wlacz workflow ponownie.
 #
 # Wymaga sekretu SUPABASE_KLUCZ_SERWEROWY (Settings -> Secrets and
 # variables -> Actions). Klucz omija RLS, wiec nie moze trafic nigdzie
@@ -10,6 +15,17 @@
 name: Import feedu
 
 on:
+  schedule:
+    # Osobny wpis na kazdy dzien, a nie jeden wpis i odczyt dnia z zegara:
+    # GitHub potrafi spoznic start o kilka godzin i przebieg z poniedzialku
+    # wypadlby we wtorek, czyli z feedem innej ksiegarni.
+    # Po zmianie godziny popraw tez liste w kroku "Import".
+    - cron: '41 22 * * 1' # taniaksiazka
+    - cron: '41 22 * * 2' # gandalf
+    - cron: '41 22 * * 3' # swiatksiazki-bb-ksiazka
+    - cron: '41 22 * * 4' # publio
+    - cron: '41 22 * * 5' # dadada
+    - cron: '41 22 * * 6' # empik - najwiekszy, wiec na noc z soboty na niedziele
   workflow_dispatch:
     inputs:
       # Lista wyboru, nie pole tekstowe. "swiatksiazki" zamiast
@@ -49,7 +65,9 @@ on:
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # Empik 29.11.2026 zapisywal sie ponad 2 h. Zadanie nic nie kosztuje,
+    # a uciecie w polowie zostawia katalog niedomkniety.
+    timeout-minutes: 340
 
     steps:
       - uses: actions/checkout@v4
@@ -78,12 +96,26 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://ijdsmjsnnydmzpqgpfen.supabase.co
           SUPABASE_KLUCZ_SERWEROWY: ${{ secrets.SUPABASE_KLUCZ_SERWEROWY }}
+          HARMONOGRAM: ${{ github.event.schedule }}
+          ZRODLO: ${{ inputs.zrodlo }}
+          LIMIT: ${{ inputs.limit }}
+          PROBNY: ${{ inputs.probny }}
         run: |
-          FLAGI="--zrodlo=${{ inputs.zrodlo }}"
-          if [ "${{ inputs.limit }}" != "0" ]; then
-            FLAGI="$FLAGI --limit=${{ inputs.limit }}"
+          case "$HARMONOGRAM" in
+            '')            ;;
+            '41 22 * * 1') ZRODLO=taniaksiazka ;;
+            '41 22 * * 2') ZRODLO=gandalf ;;
+            '41 22 * * 3') ZRODLO=swiatksiazki-bb-ksiazka ;;
+            '41 22 * * 4') ZRODLO=publio ;;
+            '41 22 * * 5') ZRODLO=dadada ;;
+            '41 22 * * 6') ZRODLO=empik ;;
+            *) echo "Nieznany harmonogram: $HARMONOGRAM"; exit 1 ;;
+          esac
+          FLAGI="--zrodlo=$ZRODLO"
+          if [ "${LIMIT:-0}" != "0" ]; then
+            FLAGI="$FLAGI --limit=$LIMIT"
           fi
-          if [ "${{ inputs.probny }}" = "true" ]; then
+          if [ "$PROBNY" = "true" ]; then
             FLAGI="$FLAGI --probny"
           fi
           echo "npm run import -- $FLAGI"
