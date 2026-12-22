@@ -41,6 +41,13 @@ async function main() {
   assert.match(oczyscOpis('Zdanie testowe ma kropkę. '.repeat(400)), /kropkę\.$/);
   assert.equal(oczyscOpis(`${DLUGI} Gdy 3 < 5, a 7 > 2, nic nie ginie.`), `${DLUGI} Gdy 3 < 5, a 7 > 2, nic nie ginie.`);
 
+  // Znak zerowy i polowki par wywracaly caly zapis paczki (Virtualo)
+  assert.equal(oczyscOpis(`${DLUGI}\u0000 A&#0;B \u0007C`), `${DLUGI} AB C`);
+  assert.ok(oczyscOpis(`${DLUGI} \ud83d koniec`).isWellFormed());
+  assert.ok(oczyscOpis('a'.repeat(NAJDLUZSZY - 1) + '\u{1F600}'.repeat(5)).isWellFormed());
+  // Windows-1250 udajacy ISO-8859-2 (Ebookpoint)
+  assert.equal(oczyscOpis(`${DLUGI} Lata 1882\u00961890, \u0084cytat\u0094.`), `${DLUGI} Lata 1882-1890, \u201ecytat\u201d.`);
+
   // Numery
   assert.equal(isbn13('8374805536'), '9788374805537');
   assert.equal(isbn13('9788367029798'), null);

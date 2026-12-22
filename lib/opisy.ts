@@ -31,11 +31,24 @@ function calyTekst(w: Wezel): string {
   return [w.tekst, ...w.dzieci.map(calyTekst)].filter((t) => t.trim()).join('\n');
 }
 
+/**
+ * Znaki Windows-1250 w pliku, ktory podaje sie za ISO-8859-2 (Ebookpoint):
+ * bez tego "1882-1890" traci myslnik i zostaje "18821890".
+ */
+const WINDOWS: Record<string, string> = {
+  '\u0082': ',', '\u0084': '\u201e', '\u0085': '...', '\u0091': "'", '\u0092': "'",
+  '\u0093': '\u201c', '\u0094': '\u201d', '\u0095': '-', '\u0096': '-', '\u0097': '-',
+};
+
 /** HTML ksiegarni na czysty tekst z akapitami. Zadnych znacznikow ani linkow. */
 export function oczyscOpis(html: string): string {
   let t = html;
   // Feedy koduja HTML podwojnie (&lt;p&gt;), wiec odkodowanie idzie przed znacznikami.
-  t = odkodujEncje(t);
+  t = odkodujEncje(t)
+    .replace(/[\u0082-\u0097]/g, (c) => WINDOWS[c] ?? '')
+    // Postgres nie przyjmuje znaku zerowego ani polowek par zastepczych.
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '')
+    .toWellFormed();
   t = t
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|iframe|object|form|table)\b[\s\S]*?<\/\1\s*>/gi, ' ')
@@ -55,6 +68,7 @@ export function oczyscOpis(html: string): string {
     const koniec = Math.max(ucieta.lastIndexOf('. '), ucieta.lastIndexOf('.\n'), ucieta.lastIndexOf('? '), ucieta.lastIndexOf('! '));
     t = koniec > NAJDLUZSZY / 2 ? ucieta.slice(0, koniec + 1) : ucieta.replace(/\s+\S*$/, '');
   }
+  t = t.toWellFormed().replace(/\ufffd+$/, '');
   if (t.length < NAJKROTSZY || /^(brak opisu|opis w przygotowaniu)/i.test(t)) return '';
   return t;
 }
