@@ -60,6 +60,11 @@ async function main() {
   assert.equal(oczyscOpis(br([DLUGI, 'Dla kogo jest ta książka?', 'Dla rodziców.'])), `${DLUGI}\nDla kogo jest ta książka?\nDla rodziców.`);
   // Dlugi tekst AI nie moze zostac dlatego, ze koniec wypadl za limitem
   assert.equal(oczyscOpis(br([DLUGI, ai[0], ai[1], ai[2], ai[4], 'x '.repeat(4000), ai[6]])), DLUGI);
+  // Style z Worda i formulki
+  assert.equal(
+    oczyscOpis(br([DLUGI, '/* Style Definitions */', 'table.MsoNormalTable', '{mso-style-name:Standardowy;', 'font-size:11.0pt;', 'mso-hansi-theme-font:minor-latin;}', 'Drugi akapit.', 'Ta publikacja spełnia wymagania dostępności zgodnie z dyrektywą EAA.', 'Powyższy opis pochodzi od wydawcy.'])),
+    `${DLUGI}\nDrugi akapit.`
+  );
   // Uciete znaczniki
   assert.equal(oczyscOpis(`${DLUGI}<br><p style="text-alig`), DLUGI);
   assert.equal(oczyscOpis(`${DLUGI} Kroniki</em. Dalej.</`), `${DLUGI} Kroniki. Dalej.`);

@@ -40,6 +40,10 @@ const WINDOWS: Record<string, string> = {
   '\u0093': '\u201c', '\u0094': '\u201d', '\u0095': '-', '\u0096': '-', '\u0097': '-',
 };
 
+/** Resztki stylow Worda i formulki, ktore nic nie mowia o ksiazce. */
+const ZBEDNA_LINIA =
+  /^\s*(?:\{?mso-|table\.MsoNormalTable|Normal \d* ?0? ?21? ?false false false)|^(?:Ta publikacja spełnia wymagania dostępności zgodnie z dyrektywą EAA|(?:Powyższy )?opis pochodzi od wydawcy)\.?$/i;
+
 /**
  * Usuwa to, co ksiegarnia dokleila pod opisem wydawcy.
  *
@@ -49,7 +53,11 @@ const WINDOWS: Record<string, string> = {
  * tytulem i akapitem, zawsze dokladnie dwie linie przed "Dla kogo".
  */
 function bezDoklejek(tekst: string): string {
-  let linie = tekst.split('\n');
+  let linie = tekst
+    // Style wklejone z Worda (Ebookpoint): od komentarza do klamry
+    .replace(/\/\*\s*Style Definitions\s*\*\/[\s\S]*?\{[\s\S]*?\}/g, '\n')
+    .split('\n')
+    .filter((l) => !ZBEDNA_LINIA.test(l));
   const gdzie = (wzor: RegExp) => linie.findIndex((l) => wzor.test(l));
 
   const nota = /^Opis wygenerowany automatycznie .*AI/i;
@@ -63,7 +71,7 @@ function bezDoklejek(tekst: string): string {
 
   const producent = gdzie(/^Producent\/osoba odpowiedzialna/i);
   if (producent !== -1) linie = linie.slice(0, producent);
-  return linie.join('\n').trim();
+  return linie.join('\n').replace(/\n{2,}/g, '\n').trim();
 }
 
 /** HTML ksiegarni na czysty tekst z akapitami. Zadnych znacznikow ani linkow. */
