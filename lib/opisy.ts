@@ -13,9 +13,17 @@ export const NAJDLUZSZY = 6000;
 const ZNACZNIKI = ['desc', 'description', 'longDescription', 'opis', 'annotation'];
 const POLA = ['Opis', 'opis', 'Description'];
 
-/** Feedy z panelu BUY.BOX i Publio, w kolejnosci przebiegu. */
+/**
+ * Feedy w kolejnosci przebiegu.
+ *
+ * Bez TaniejKsiazki, Gandalfa i Publio: proba 22.12.2026 przejrzala
+ * w nich 136 tys. rekordow i nie znalazla ani jednego opisu.
+ */
 export const ZRODLA_OPISOW = [
-  'swiatksiazki-bb-ksiazka', 'taniaksiazka', 'gandalf', 'dadada', 'publio', 'empik',
+  'swiatksiazki-bb-ksiazka', 'dadada', 'swiatksiazki-bb-ebook',
+  'woblink-ebook', 'woblink-ksiazka', 'woblink-audiobook',
+  'ebookpoint-ebook', 'ebookpoint-ksiazka', 'ebookpoint-audiobook',
+  'virtualo-ebook', 'virtualo-audiobook', 'audioteka', 'empik',
 ] as const;
 
 /** Tekst wezla razem z dziecmi - opis bywa HTML-em poza CDATA. */

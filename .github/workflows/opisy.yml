@@ -18,10 +18,17 @@ on:
         options:
           - wszystkie
           - swiatksiazki-bb-ksiazka
-          - taniaksiazka
-          - gandalf
           - dadada
-          - publio
+          - swiatksiazki-bb-ebook
+          - woblink-ebook
+          - woblink-ksiazka
+          - woblink-audiobook
+          - ebookpoint-ebook
+          - ebookpoint-ksiazka
+          - ebookpoint-audiobook
+          - virtualo-ebook
+          - virtualo-audiobook
+          - audioteka
           - empik
       probny:
         description: 'Tryb probny - tylko liczy opisy'
