@@ -4,6 +4,20 @@ import { dociagnijOferty } from '@/lib/dociaganie';
 
 export const dynamic = 'force-dynamic';
 
+/*
+ * Bukoteka czyta te sama baze i prosi o swieze ceny z przegladarki
+ * czytelnika. Termin (raz na dobe) pilnuje zajmij_do_odswiezenia.
+ */
+const ZAUFANE = new Set(['https://www.bukoteka.pl', 'https://bukoteka.pl']);
+
+function json(dane: object, zadanie: Request, status = 200): Response {
+  const skad = zadanie.headers.get('origin') ?? '';
+  return Response.json(dane, {
+    status,
+    headers: { Vary: 'Origin', ...(ZAUFANE.has(skad) ? { 'Access-Control-Allow-Origin': skad } : {}) },
+  });
+}
+
 /**
  * ODSWIEZENIE OFERT NA ZADANIE PRZEGLADARKI.
  *
@@ -17,7 +31,7 @@ export const dynamic = 'force-dynamic';
  * a efekt jest ten sam - komplet ofert przy pierwszym wejściu.
  */
 export async function POST(
-  _zadanie: Request,
+  zadanie: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
@@ -32,7 +46,7 @@ export async function POST(
       .maybeSingle();
 
     if (error || !ksiazka) {
-      return Response.json({ dopisanych: 0 }, { status: 404 });
+      return json({ dopisanych: 0 }, zadanie, 404);
     }
 
     const k = ksiazka as {
@@ -51,7 +65,7 @@ export async function POST(
     });
 
     if (wolne !== true) {
-      return Response.json({ dopisanych: 0, powod: 'swieze' });
+      return json({ dopisanych: 0, powod: 'swieze' }, zadanie);
     }
 
     const dopisanych = await dociagnijOferty(
@@ -68,9 +82,9 @@ export async function POST(
       revalidatePath(`/ksiazka/${slug}`);
     }
 
-    return Response.json({ dopisanych });
+    return json({ dopisanych }, zadanie);
   } catch (blad) {
     console.error('Odswiezenie na zadanie,', slug, '-', blad);
-    return Response.json({ dopisanych: 0 }, { status: 500 });
+    return json({ dopisanych: 0 }, zadanie, 500);
   }
 }
