@@ -37,6 +37,7 @@ export async function GET() {
   x += wpis('/autorzy', 'weekly', '0.8');
   x += wpis('/wydawnictwa', 'weekly', '0.7');
   x += wpis('/kategorie', 'weekly', '0.8');
+  x += wpis('/skanuj', 'monthly', '0.6');
   x += wpis('/jak-to-dziala', 'monthly', '0.5');
 
   for (const l of (litery ?? []) as { litera: string }[]) {

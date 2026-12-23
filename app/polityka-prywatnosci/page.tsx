@@ -41,6 +41,20 @@ export default function Prywatnosc() {
         </section>
 
         <section>
+          <h2 className="display text-xl font-semibold">Skaner książek</h2>
+          <p className="mt-2">
+            Kod kreskowy odczytuje Twój telefon. Obraz z aparatu i zdjęcia
+            kodów nie są nigdzie wysyłane. Do serwisu trafia tylko numer
+            książki, żeby znaleźć jej ceny. Gdy nie ma jej w katalogu, ten
+            numer sprawdzam w katalogu Biblioteki Narodowej.
+          </p>
+          <p className="mt-3">
+            Listę ostatnio skanowanych książek pamięta wyłącznie Twoja
+            przeglądarka. Możesz ją wyczyścić na stronie skanera.
+          </p>
+        </section>
+
+        <section>
           <h2 className="display text-xl font-semibold">Co widzi księgarnia</h2>
           <p className="mt-2">
             Kiedy przechodzisz do sklepu, księgarnia i system partnerski

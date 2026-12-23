@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PrzyciskSkanera } from './PrzyciskSkanera';
 
 /**
  * Formularz wyszukiwania. Zwykly formularz GET, bez JavaScriptu -
@@ -24,6 +25,7 @@ export function Szukajka({ wartosc = '', duza = false }: { wartosc?: string; duz
         }`}
         style={{ color: 'var(--tekst)' }}
       />
+      {duza ? null : <PrzyciskSkanera maly />}
       <button
         type="submit"
         className={`shrink-0 font-medium transition-opacity hover:opacity-85 ${

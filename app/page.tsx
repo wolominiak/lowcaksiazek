@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PrzyciskSkanera } from '@/components/PrzyciskSkanera';
 import { Szukajka } from '@/components/Szukajka';
 import { Szyna } from '@/components/Szyna';
 import { KartaOkladki, type PozycjaOkladkowa } from '@/components/KartaOkladki';
@@ -47,7 +48,7 @@ export default async function Strona() {
   return (
     <>
       <section className="grid items-start gap-10 pb-10 pt-2 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pb-12 lg:pt-6">
-        <div>
+        <div className="min-w-0">
           <h1 className="display-xl text-[2.25rem] font-semibold sm:text-[3rem]">
             Ile naprawdę kosztuje ta książka?
           </h1>
@@ -57,6 +58,7 @@ export default async function Strona() {
           </p>
           <div className="mt-7">
             <Szukajka duza />
+            <PrzyciskSkanera />
           </div>
         </div>
 

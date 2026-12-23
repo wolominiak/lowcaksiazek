@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { SzukajkaNaglowka } from '@/components/SzukajkaNaglowka';
 import './globals.css';
@@ -22,6 +22,13 @@ export const metadata: Metadata = {
   description:
     'Ta sama książka potrafi kosztować dwa razy tyle w innej księgarni. ' +
     'Sprawdź, gdzie jest najtaniej - papier, ebook i audiobook obok siebie.',
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0f1c' },
+  ],
 };
 
 /*
@@ -113,6 +120,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               bez zakładania konta.
             </p>
             <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2" style={{ color: 'var(--tekst-2)' }}>
+              <Link href="/skanuj" className="hover:underline underline-offset-4">Skaner książek</Link>
               <Link href="/jak-to-dziala" className="hover:underline underline-offset-4">Jak to działa</Link>
               <Link href="/regulamin" className="hover:underline underline-offset-4">Regulamin</Link>
               <Link href="/polityka-prywatnosci" className="hover:underline underline-offset-4">Prywatność</Link>
