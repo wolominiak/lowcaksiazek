@@ -16,6 +16,7 @@
  * Klucz serwerowy omija RLS, wiec nie ma prawa trafic do przegladarki.
  */
 
+import { coWygasic, DNI_BEZ_POTWIERDZENIA, PROG_ZEPSUTEGO } from '../lib/wygaszanie';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { REJESTR, zRekordu, type Oferta } from '../lib/feedy';
 import { czytajRekordy } from '../lib/feed-czytnik';
@@ -234,7 +235,8 @@ async function main() {
     const { count } = await baza
       .from('oferty')
       .select('id', { count: 'exact', head: true })
-      .eq('zrodlo', ZRODLO);
+      .eq('zrodlo', ZRODLO)
+      .eq('dostepna', true);
     ofertPrzed = count ?? 0;
     console.log(`Ofert z tego zrodla w katalogu: ${ofertPrzed}`);
 
@@ -388,13 +390,17 @@ async function main() {
   }
 
   /* ---------- zabezpieczenie ---------- */
-  if (ofertPrzed > 100 && stat.ofert < ofertPrzed * 0.5 && !WYMUS) {
+  /*
+   * Tylko plik, z ktorego nie zostalo prawie nic. Zwykly niepelny plik
+   * scalamy: ceny i nowe ksiazki sa dobre, a o wygaszaniu decyduje
+   * coWygasic() po scaleniu.
+   */
+  if (ofertPrzed > 100 && stat.ofert < ofertPrzed * PROG_ZEPSUTEGO && !WYMUS) {
     console.error();
     console.error('>>> PRZERWANE DLA BEZPIECZENSTWA');
     console.error(`>>> W katalogu bylo ${ofertPrzed} ofert z tego zrodla,`);
     console.error(`>>> a feed przyniosl tylko ${stat.ofert}. To wyglada`);
     console.error('>>> na uciety albo zepsuty plik, a nie na wyprzedaz.');
-    console.error('>>> Scalenie wygasiloby polowe ofert tej ksiegarni.');
     console.error('>>> Jesli to jednak prawda, powtorz z --wymus');
     await baza!.from('import_oferty').delete().eq('zrodlo', ZRODLO);
     process.exit(2);
@@ -515,6 +521,48 @@ async function main() {
 
   console.log(`  scalonych wierszy: ${razemPrzerobione}`);
 
+  /* ---------- wygaszenie ofert, ktorych nie ma w feedzie ---------- */
+  /*
+   * PRZED przeliczaniem pozycji. Wygaszone ksiazki trafiaja do tej samej
+   * kolejki, wiec licznik ofert i cena "od" zgadzaja sie od razu.
+   */
+  console.log('\n--- WYGASZANIE ---');
+  const { count: potwierdzone, error: bladPotwierdzonych } = await baza!
+    .from('oferty')
+    .select('id', { count: 'exact', head: true })
+    .eq('zrodlo', ZRODLO)
+    .eq('dostepna', true)
+    .gte('zebrano', new Date(Date.parse(momentStartu) - 60_000).toISOString());
+
+  // Bez pewnej liczby zachowujemy sie jak przy niepelnym pliku.
+  if (bladPotwierdzonych) console.error('  nie policzono potwierdzonych ofert:', bladPotwierdzonych.message);
+  const decyzja = coWygasic(
+    ofertPrzed,
+    bladPotwierdzonych ? 0 : potwierdzone ?? 0,
+    new Date(momentStartu),
+    WYMUS && !bladPotwierdzonych,
+  );
+
+  console.log(`  potwierdzonych: ${potwierdzone ?? '?'} z ${ofertPrzed} (${Math.round(decyzja.udzial * 100)}%)`);
+  if (!decyzja.pelny) {
+    console.log(
+      `::warning::Plik "${ZRODLO}" jest niepelny (${Math.round(decyzja.udzial * 100)}% poprzednich ofert). ` +
+      `Ceny odswiezone, wygaszam tylko oferty bez potwierdzenia od ${DNI_BEZ_POTWIERDZENIA} dni.`
+    );
+  }
+
+  const razemWygaszone = await wPorcjach('WYGASZANIA', 2000, startScal, async (limit) => {
+    const { data, error } = await baza!.rpc('wygas_oferty_partia', {
+      p_zrodlo: ZRODLO,
+      p_od: decyzja.od,
+      p_limit: limit,
+    });
+    if (error) return { wynik: null, blad: error.message };
+    const w = (data ?? [])[0] as { wygaszone: number; pozostalo: number } | undefined;
+    return { wynik: w ? { zrobione: w.wygaszone, pozostalo: w.pozostalo } : null, blad: null };
+  });
+  console.log(`  wygaszonych ofert: ${razemWygaszone}`);
+
   /* ---------- przeliczenie pozycji, tez partiami ---------- */
   console.log('\n--- PRZELICZANIE POZYCJI I HISTORIA CEN ---');
 
@@ -579,20 +627,6 @@ async function main() {
 
   /* ---------- domkniecie ---------- */
   console.log('\n--- DOMKNIECIE ---');
-  const { data: koniec, error: bladKonca } = await baza!.rpc('scal_zakoncz', {
-    p_zrodlo: ZRODLO,
-    p_od: momentStartu,
-  });
-
-  if (bladKonca) {
-    console.error('BLAD DOMKNIECIA:', bladKonca.message);
-    await wyjdz(1);
-  }
-
-  for (const w of (koniec ?? []) as { etap: string; ile: number }[]) {
-    console.log(`  ${w.etap.padEnd(34)} ${String(w.ile).padStart(8)}`);
-  }
-
   /*
    * Rozpoznanie sklepow abonamentowych idzie sklep po sklepie.
    * Jednym zapytaniem na cala tabele ofert wywalalo sie na limicie

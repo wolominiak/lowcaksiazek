@@ -90,7 +90,7 @@ jobs:
         run: npm run buybox:test
 
       - name: Testy odpornosci importu
-        run: npm run import:test
+        run: npm run wygaszanie:test && npm run import:test
 
       - name: Import
         env:
