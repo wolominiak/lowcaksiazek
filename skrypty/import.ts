@@ -628,38 +628,51 @@ async function main() {
   /* ---------- domkniecie ---------- */
   console.log('\n--- DOMKNIECIE ---');
   /*
-   * Rozpoznanie sklepow abonamentowych idzie sklep po sklepie.
-   * Jednym zapytaniem na cala tabele ofert wywalalo sie na limicie
-   * 8 sekund PostgREST-a przy 643 tys. ofert - a tabela tylko rosnie.
+   * Abonament rozpoznajemy TYLKO w ksiegarni, ktorej plik wlasnie
+   * wszedl - w pozostalych ten przebieg niczego nie zmienil. Oznaczenie
+   * samych ksiegarni w tabeli sklepy funkcja poprawia dla wszystkich.
+   *
+   * Wczesniej petla szla po wszystkich ksiegarniach i konczyla import
+   * bledem przy pierwszej porazce. 24.12.2026 import Swiata Ksiazki
+   * zapisal wszystkie ceny, po czym padl na limicie czasu przy Publio,
+   * a liczniki i nowosci zostaly nieodswiezone.
+   *
+   * Dlatego porazka tutaj to ostrzezenie, nie koniec przebiegu:
+   * poprzednie oznaczenia zostaja, a ceny sa juz zapisane. Druga proba
+   * po limicie czasu ma sens, bo pierwsza wczytala dane do pamieci bazy.
    */
-  const { data: sklepy, error: bladListy } = await baza!
-    .from('sklepy').select('id, nazwa').order('id');
+  const PROB_ABONAMENTU = 3;
+  let bladAbonamentu: string | null = null;
 
-  if (bladListy) {
-    console.error('BLAD POBIERANIA SKLEPOW:', bladListy.message);
-    await wyjdz(1);
-  }
+  const { data: sklepPliku, error: bladSklepu } = await baza!
+    .from('sklepy').select('id').eq('nazwa', f.sklep).maybeSingle();
 
-  let razemPlanow = 0;
-  const abonamentowe: string[] = [];
+  if (bladSklepu || !sklepPliku) {
+    bladAbonamentu = bladSklepu?.message ?? 'brak ksiegarni w tabeli sklepy';
+  } else {
+    for (let proba = 1; proba <= PROB_ABONAMENTU; proba++) {
+      const { data, error } = await baza!.rpc('scal_plany_sklepu', { p_sklep: sklepPliku.id });
 
-  for (const s of (sklepy ?? []) as { id: number; nazwa: string }[]) {
-    const { data, error } = await baza!.rpc('scal_plany_sklepu', { p_sklep: s.id });
+      if (!error) {
+        bladAbonamentu = null;
+        const w = (data ?? [])[0] as { oznaczonych: number; abonament: boolean } | undefined;
+        console.log(`  abonament (${f.sklep}): ${w?.abonament ? 'tak' : 'nie'}, oznaczonych ofert: ${w?.oznaczonych ?? 0}`);
+        break;
+      }
 
-    if (error) {
-      console.error(`BLAD ROZPOZNANIA ABONAMENTU (${s.nazwa}):`, error.message);
-      await wyjdz(1);
+      bladAbonamentu = error.message.replace(/\s+/g, ' ').slice(0, 200);
+      if (!toLimitCzasu(error.message) && !toPrzejsciowy(error.message)) break;
+      if (proba < PROB_ABONAMENTU) {
+        console.log(`  abonament (${f.sklep}): ${bladAbonamentu.slice(0, 80)} - ponawiam za 5 s`);
+        await czekaj(5_000);
+      }
     }
-
-    const w = (data ?? [])[0] as { oznaczonych: number; abonament: boolean } | undefined;
-    if (!w) continue;
-
-    razemPlanow += w.oznaczonych;
-    if (w.abonament) abonamentowe.push(s.nazwa);
   }
 
-  console.log(`  ${'ofert oznaczonych jako abonament'.padEnd(34)} ${String(razemPlanow).padStart(8)}`);
-  console.log(`  sklepy abonamentowe: ${abonamentowe.length > 0 ? abonamentowe.join(', ') : 'brak'}`);
+  // "::warning::" pokazuje ostrzezenie na stronie przebiegu w GitHubie.
+  if (bladAbonamentu) {
+    console.log(`::warning::Nie rozpoznano abonamentu (${f.sklep}): ${bladAbonamentu}. Ceny sa zapisane, import idzie dalej.`);
+  }
 
   /*
    * Liczniki strony glownej. Licza sie raz, tutaj, zamiast przy kazdej
