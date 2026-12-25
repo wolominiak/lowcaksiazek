@@ -310,6 +310,46 @@ const PRZYPADKI: Przypadek[] = [
     },
   },
   {
+    nazwa: 'Empik: dzial Ebooki to ebook, choc nazwa zbiorcza ma "Audiobooki"',
+    klucz: 'empik',
+    xml: `<offers><o url="https://www.empik.com/cos-x,p1,ebooki-i-mp3-p?mpShopId=0" price="19.99 PLN">
+            <cat><![CDATA[Audiobooki i Ebooki > Ebooki > Fantastyka, horror]]></cat>
+            <name>Coś</name>
+            <attrs><a name="EAN">9788380626980</a></attrs>
+          </o></offers>`,
+    oczekiwane: { format: 'ebook' },
+  },
+  {
+    nazwa: 'Empik: dzial Audiobooki to audiobook',
+    klucz: 'empik',
+    xml: `<offers><o url="https://www.empik.com/cos-x,p2,ebooki-i-mp3-p?mpShopId=0" price="19.99 PLN">
+            <cat><![CDATA[Audiobooki i Ebooki > Audiobooki > Fantastyka, horror]]></cat>
+            <name>Coś</name>
+            <attrs><a name="EAN">9788380626980</a></attrs>
+          </o></offers>`,
+    oczekiwane: { format: 'audiobook' },
+  },
+  {
+    nazwa: 'Empik: sam link z "ebook-epub" wystarcza',
+    klucz: 'empik',
+    xml: `<offers><o url="https://www.empik.com/cos-ebook-epub-x,p3,ebooki-i-mp3-p?mpShopId=0" price="19.99 PLN">
+            <cat><![CDATA[Audiobooki i Ebooki]]></cat>
+            <name>Coś</name>
+            <attrs><a name="EAN">9788380626980</a></attrs>
+          </o></offers>`,
+    oczekiwane: { format: 'ebook' },
+  },
+  {
+    nazwa: 'Empik: papier zostaje papierem',
+    klucz: 'empik',
+    xml: `<offers><o url="https://www.empik.com/cos-x,p4,ksiazka-p?mpShopId=0" price="19.99 PLN">
+            <cat><![CDATA[Książki > Fantastyka, horror]]></cat>
+            <name>Coś</name>
+            <attrs><a name="EAN">9788380626980</a></attrs>
+          </o></offers>`,
+    oczekiwane: { format: 'papier' },
+  },
+  {
     nazwa: 'Format auto: mp3 wygrywa z kategoria zawierajaca "ebook"',
     klucz: 'dadada',
     xml: `<offers><o url="https://dadada.pl/p/7" price="19.99">

@@ -379,7 +379,22 @@ export function wezWedlug(
  * "Format: MP3" bywa obok kategorii zawierajacej slowo ebook.
  */
 export function rozpoznajFormat(url: string, kategoria: string, pola: Record<string, string>): Format {
-  const wszystko = `${url} ${kategoria} ${pola['Format'] ?? ''}`.toLowerCase();
+  const podany = (pola['Format'] ?? '').toLowerCase();
+  if (!/audiobook|mp3/.test(podany)) {
+    /*
+     * Osobny dzial mowi wprost, nazwa zbiorcza nie. Empik trzyma ebooki
+     * w "Audiobooki i Ebooki > Ebooki > ...", a w adresie ma
+     * "ebooki-i-mp3-p". Do 25.12.2026 slowa "audiobook" i "mp3" z tych
+     * nazw robily audiobooki ze wszystkich ebookow Empiku (75 tys. ofert).
+     */
+    for (const dzial of kategoria.toLowerCase().split(/\s*[>\/|]\s*/).map((x) => x.trim())) {
+      if (/^e-?booki?$/.test(dzial)) return 'ebook';
+      if (/^audiobooki?$/.test(dzial)) return 'audiobook';
+    }
+    if (/-ebook-(?:epub|mobi|pdf)\b/i.test(url)) return 'ebook';
+  }
+
+  const wszystko = `${url} ${kategoria} ${podany}`.toLowerCase();
 
   if (wszystko.includes('audiobook') || wszystko.includes('mp3')) return 'audiobook';
   if (wszystko.includes('ebook') || wszystko.includes('epub') || wszystko.includes('mobi')) {
