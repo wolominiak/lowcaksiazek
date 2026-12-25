@@ -99,6 +99,7 @@ async function wPorcjach(
   let razem = 0;
   let obieg = 0;
   let podRzad = 0;
+  let czekan = 0;
 
   for (;;) {
     const { wynik, blad } = await wywolaj(porcja);
@@ -116,12 +117,24 @@ async function wPorcjach(
         console.log(`  limit czasu bazy - porcja zmniejszona do ${porcja}, ponawiam`);
         continue;
       }
+      /*
+       * Najmniejsza porcja tez nie weszla: to nie jej rozmiar, tylko
+       * baza zajeta po duzym scalaniu. 25.12.2026 import Empiku padl
+       * tak po zapisaniu 988 tys. wierszy. Zwykle wystarcza poczekac.
+       */
+      if (toLimitCzasu(blad) && czekan < 10) {
+        czekan++;
+        console.log(`  limit czasu bazy przy najmniejszej porcji - czekam 30 s (${czekan}/10)`);
+        await czekaj(30_000);
+        continue;
+      }
       console.error(`BLAD ${etykieta}:`, blad);
       await wyjdz(1);
     }
 
     if (!wynik) break;
 
+    czekan = 0;
     razem += wynik.zrobione;
     obieg++;
 
