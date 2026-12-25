@@ -149,3 +149,19 @@ Zapamietaj przy okazji, ze `sklepy.abonament` jest POCHODNA ofert
 (`exists(plan)`), a nie wlasnoscia sklepu wpisana recznie. Jesli kiedys
 znaczniki z API znowu znikna, flaga sklepu zniknie razem z nimi i nic
 juz nie chroni ceny minimalnej - dlatego ten jeden warunek jest wazny.
+
+## Sklejone produkty (25.12.2026)
+
+BUY.BOX potrafi polaczyc dwie rozne ksiazki w jeden produkt. Pytanie
+o ISBN 9788380626980 ("Era supernowej") i 9788381882088 ("Wedrujaca
+Ziemia") zwraca te sama liste ofert, a przy ofercie nie ma tytulu ani
+ISBN. Autor jest ten sam, wiec `autor_pasuje()` tego nie lapie. Dotyczylo
+to okolo 10,7 tys. ksiazek.
+
+Obsluga siedzi w `public.dopisz_oferty_api()`: `sklejone_z()` szuka
+innych ksiazek z tymi samymi numerami ofert, a `to_samo_dzielo()`
+odroznia inne wydanie od innej ksiazki. Sklejona lista zapisuje sie
+z `dostepna = false` i nie poprawia cen z plikow ksiegarn. Gdy BUY.BOX
+rozdzieli produkty, oferty wroca same przy nastepnym sprawdzeniu.
+
+Lista z pierwszego przegladu: tabela `sklejone_bb` (kod jej nie uzywa).
