@@ -680,27 +680,32 @@ async function main() {
    * przekraczalo go, a wtedy strona glowna rysowala "0 tytulow
    * z cenami" i zapamietywala te zera na godzine.
    */
+  /*
+   * Tuz po scalaniu baza bywa zajeta i pierwsze zapytanie potrafi
+   * przekroczyc limit czasu, dlatego do trzech prob. Porazka nie konczy
+   * przebiegu: katalog jest juz scalony, zostaja poprzednie liczby.
+   */
   for (const [opis, funkcja] of [
-    ['wydawnictw', 'odswiez_liczniki_wydawnictw'],
-    ['gatunkow', 'odswiez_liczniki_kategorii'],
+    ['liczniki wydawnictw', 'odswiez_liczniki_wydawnictw'],
+    ['liczniki gatunkow', 'odswiez_liczniki_kategorii'],
+    ['liczniki strony glownej', 'odswiez_liczby_formatow'],
+    ['nowosci', 'odswiez_nowosci'],
   ] as const) {
-    const { data, error } = await baza!.rpc(funkcja);
-    if (error) console.error(`  liczniki ${opis}: BLAD`, error.message);
-    else console.log(`  liczniki ${opis}: zaktualizowano ${data ?? 0}`);
+    for (let proba = 1; ; proba++) {
+      const { data, error } = await baza!.rpc(funkcja);
+      if (!error) {
+        console.log(`  ${opis}: ${typeof data === 'object' ? JSON.stringify(data) : data}`);
+        break;
+      }
+      const blad = error.message.replace(/\s+/g, ' ').slice(0, 200);
+      if (proba >= 3 || (!toLimitCzasu(error.message) && !toPrzejsciowy(error.message))) {
+        console.log(`::warning::Nie odswiezono: ${opis}: ${blad}. Ceny sa zapisane.`);
+        break;
+      }
+      console.log(`  ${opis}: ${blad.slice(0, 80)} - ponawiam za 5 s`);
+      await czekaj(5_000);
+    }
   }
-
-  const { data: liczby, error: bladLiczb } = await baza!.rpc('odswiez_liczby_formatow');
-  if (bladLiczb) {
-    // Nie konczymy przebiegu - katalog jest juz scalony, a liczniki
-    // odswiezy nastepny import albo nocne odswiezanie.
-    console.error('  liczniki strony glownej: BLAD', bladLiczb.message);
-  } else {
-    console.log(`  liczniki strony glownej: ${JSON.stringify(liczby)}`);
-  }
-
-  const { data: ileNowosci, error: bladNowosci } = await baza!.rpc('odswiez_nowosci');
-  if (bladNowosci) console.error('  nowosci: BLAD', bladNowosci.message);
-  else console.log(`  nowosci: ${ileNowosci}`);
 
   console.log(`\nscalanie: ${sekundy(startScal)}, calosc: ${sekundy(start)}`);
 
