@@ -51,10 +51,7 @@ export const DOCIAGANIE_WLACZONE = process.env.DOCIAGANIE === '1';
  * gotow kupic. To najmocniejszy dowod zainteresowania, jaki ten
  * serwis moze miec.
  */
-export const SWIEZOSC_GORACE_GODZIN = 2;
-export const SWIEZOSC_GODZIN = 24;
-/** Po tylu dniach bez przejscia pozycja przestaje byc "goraca". */
-const GORACE_PRZEZ_DNI = 7;
+export { SWIEZOSC_GORACE_GODZIN, SWIEZOSC_GODZIN } from './swiezosc';
 
 export type DoDociagniecia = {
   id: number;
@@ -67,31 +64,6 @@ export type DoDociagniecia = {
   /** Ostatnie przejscie do sklepu z tej pozycji. */
   klikniete?: string | null;
 };
-
-export function wymagaOdswiezenia(k: {
-  apiSprawdzone: string | null;
-  klikniete?: string | null;
-}): boolean {
-  if (!DOCIAGANIE_WLACZONE) return false;
-
-  /*
-   * Liczy sie czas ostatniego ZAPYTANIA DO API, nie ostatniego
-   * przeliczenia licznikow. ceny_sprawdzone ustawia kazdy import
-   * i kazde scalenie, wiec na niej caly katalog wygladal na swiezo
-   * sprawdzony i dociaganie nie ruszalo przez dobe - mimo ze do API
-   * nikt nie zadzwonil. "Walka psow" miala przez to 2 oferty po 5,99
-   * przy pieciu w widzecie BUY.BOX, z najtansza za 4,79.
-   */
-  if (!k.apiSprawdzone) return true;
-
-  const teraz = Date.now();
-  const goraca =
-    !!k.klikniete &&
-    teraz - new Date(k.klikniete).getTime() < GORACE_PRZEZ_DNI * 24 * 3600_000;
-
-  const prog = (goraca ? SWIEZOSC_GORACE_GODZIN : SWIEZOSC_GODZIN) * 3600_000;
-  return teraz - new Date(k.apiSprawdzone).getTime() > prog;
-}
 
 /** ISBN w postaci, ktorej oczekuje API: same cyfry i ewentualne X. */
 function czystyIsbn(isbn: string | null): string | null {

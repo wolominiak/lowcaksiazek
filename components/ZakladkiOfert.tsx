@@ -127,6 +127,11 @@ export function ZakladkiOfert({ grupy }: { grupy: Grupa[] }) {
                             w ramach abonamentu
                           </span>
                         ) : null}
+                        {o.staraZ ? (
+                          <span className="block text-sm" style={{ color: 'var(--tekst-2)' }}>
+                            cena z {o.staraZ}
+                          </span>
+                        ) : null}
                       </span>
 
                       {/*

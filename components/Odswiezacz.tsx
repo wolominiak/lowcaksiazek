@@ -1,50 +1,64 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { pora } from '@/lib/swiezosc';
+
+/** Tyle zyje strona w pamieci Vercela (revalidate) plus minuta zapasu. */
+const WAZNOSC = 61 * 60_000;
 
 /**
- * Dociąga oferty zaraz po wyświetleniu strony i odświeża listę,
- * gdy coś dojdzie.
+ * Pilnuje, zeby czytelnik zobaczyl aktualne ceny, a nie zapamietana strone.
  *
- * ŚWIADOMIE BEZ KOMUNIKATU O ŁADOWANIU. Czytelnik widzi prawdziwe,
- * aktualne ceny od pierwszej sekundy - to nie jest stan przejściowy,
- * który trzeba tłumaczyć. Kręcące się kółko kazałoby czekać na coś,
- * co może w ogóle nie przyjść: przy połowie tytułów API nie zna
- * numeru i lista zostaje taka, jaka była.
+ * Decyzja zapada w przegladarce, nie przy rysowaniu strony: Vercel oddaje
+ * pierwszemu gosciowi stara wersje, chocby sprzed tygodnia, a nowa rysuje
+ * dopiero w tle.
  *
- * Gdy nowe oferty dochodzą, lista podmienia się sama po 1-3 sekundach.
+ *  - ceny dawno niesprawdzane: prosimy o nie ksiegarnie i podmieniamy liste,
+ *  - ceny w bazie swieze, ale strona stara: tylko podmieniamy liste.
+ *
+ * SWIADOMIE BEZ KOMUNIKATU O LADOWANIU: przy polowie tytulow API nie zna
+ * numeru i lista zostaje taka, jaka byla.
  */
-export function Odswiezacz({ slug }: { slug: string }) {
+export function Odswiezacz({ slug, sprawdzone, klikniete, narysowano, wlaczone }: {
+  slug: string;
+  sprawdzone: string | null;
+  klikniete: string | null;
+  narysowano: number;
+  wlaczone: boolean;
+}) {
   const router = useRouter();
-  const juz = useRef(false);
 
   useEffect(() => {
-    // React w trybie ścisłym uruchamia efekty dwa razy; bez tej blokady
-    // poszłyby dwa zapytania do API o tę samą książkę.
-    if (juz.current) return;
-    juz.current = true;
-
-    const przerwij = new AbortController();
+    let koniec = false;
+    const zegary: ReturnType<typeof setTimeout>[] = [];
+    const podmien = () => {
+      if (koniec) return;
+      // Vercel potrzebuje chwili, zeby zapomniec stara strone. Drugi raz na wszelki wypadek.
+      for (const ms of [1200, 5000]) zegary.push(setTimeout(() => router.refresh(), ms));
+    };
 
     (async () => {
-      try {
-        const odp = await fetch(`/api/odswiez/${encodeURIComponent(slug)}`, {
-          method: 'POST',
-          signal: przerwij.signal,
-        });
-        if (!odp.ok) return;
-        const { dopisanych } = (await odp.json()) as { dopisanych: number };
-        if (dopisanych > 0) router.refresh();
-      } catch {
-        // Cisza jest tu właściwa: strona działa i pokazuje prawdziwe
-        // ceny. Nieudane dociągnięcie nie jest niczym, o czym czytelnik
-        // musi wiedzieć - nocne odświeżanie i tak do tej pozycji wróci.
+      let dopisanych = 0;
+      if (wlaczone && pora(sprawdzone, klikniete)) {
+        try {
+          const odp = await fetch(`/api/odswiez/${encodeURIComponent(slug)}`, { method: 'POST' });
+          if (odp.ok) ({ dopisanych } = (await odp.json()) as { dopisanych: number });
+        } catch {
+          // Strona dziala dalej, a nocne odswiezanie i tak do tej pozycji wroci.
+        }
       }
+      if (dopisanych > 0 || Date.now() - narysowano > WAZNOSC) podmien();
     })();
 
-    return () => przerwij.abort();
-  }, [slug, router]);
+    return () => {
+      koniec = true;
+      zegary.forEach(clearTimeout);
+    };
+    // Tylko raz na wejscie na ksiazke: podmiana listy zmienia pozostale
+    // wartosci i bez tego uruchamialaby odswiezanie od nowa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
 
   return null;
 }

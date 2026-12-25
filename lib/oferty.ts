@@ -20,6 +20,8 @@ export type OfertaWidok = {
   sklep: string;
   logo: string | null;
   abonament: boolean;
+  /** Dzien, z ktorego pochodzi cena - tylko gdy jest stara. */
+  staraZ: string | null;
 };
 
 export type Grupa = {
@@ -55,6 +57,11 @@ export function pogrupuj(oferty: OfertaWidok[]): Grupa[] {
        */
       .sort((a, b) => {
         if (a.abonament !== b.abonament) return a.abonament ? 1 : -1;
+        /*
+         * Stare ceny pod swiezymi: kwota sprzed miesiaca nie moze
+         * zabrac wyroznienia dzisiejszej.
+         */
+        if (!!a.staraZ !== !!b.staraZ) return a.staraZ ? 1 : -1;
         return a.cena - b.cena;
       });
     if (lista.length === 0) continue;
@@ -68,8 +75,8 @@ export function pogrupuj(oferty: OfertaWidok[]): Grupa[] {
      * ale na liscie porownania cen wyglada to na blad, a czytelnika
      * interesuje jedna liczba: ile najmniej zaplaci w tym sklepie.
      *
-     * Lista jest juz posortowana - abonamenty na koncu, reszta po
-     * cenie rosnaco - wiec pierwsza oferta kazdego sklepu jest ta
+     * Lista jest juz posortowana - abonamenty na koncu, stare ceny
+     * przed nimi, reszta po cenie rosnaco - wiec pierwsza oferta kazdego sklepu jest ta
      * wlasciwa.
      */
     const widziane = new Set<string>();

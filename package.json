@@ -15,6 +15,7 @@
     "podgrzej": "tsx skrypty/podgrzej.ts",
     "import:test": "tsx skrypty/import-test.ts",
     "skan:test": "tsx skrypty/skan-test.ts",
+    "swiezosc:test": "tsx skrypty/swiezosc-test.ts",
     "wygaszanie:test": "tsx skrypty/wygaszanie-test.ts",
     "opisy": "tsx skrypty/opisy.ts",
     "opisy:test": "tsx skrypty/opisy-test.ts",

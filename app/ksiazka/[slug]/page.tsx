@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { wymagaOdswiezenia } from '@/lib/dociaganie';
+import { DOCIAGANIE_WLACZONE } from '@/lib/dociaganie';
+import { bezStarych, dzien, staraCena } from '@/lib/swiezosc';
 import { Odswiezacz } from '@/components/Odswiezacz';
 import { baza } from '@/lib/supabase';
 import { zl, najnizszaCena, najwyzszaCena, odmianaOfert } from '@/lib/format';
@@ -17,6 +18,7 @@ type Oferta = {
   cena: number;
   cena_katalogowa: number | null;
   url: string;
+  zebrano: string;
   sklepy: { nazwa: string; logo_url: string | null; abonament: boolean } | null;
 };
 
@@ -66,9 +68,11 @@ async function pobierz(slug: string): Promise<KsiazkaPelna | null> {
         'cena_min, ofert, formaty, indeksowalna, bb_oid, ceny_sprawdzone, api_sprawdzone, klikniete, ' +
       'wydawnictwa(slug, nazwa), ksiazka_kategoria(kategorie(slug, nazwa)), ' +
       'ksiazka_autor(kolejnosc, autorzy(slug, nazwa)), ' +
-        'oferty(id, format, cena, cena_katalogowa, url, sklepy(nazwa, logo_url, abonament))'
+        'oferty(id, format, cena, cena_katalogowa, url, zebrano, sklepy(nazwa, logo_url, abonament))'
     )
     .eq('slug', slug)
+    // Wycofane oferty zostaja w bazie ze stara cena - nie wolno ich pokazac.
+    .eq('oferty.dostepna', true)
     .maybeSingle();
 
   if (error) {
@@ -125,7 +129,7 @@ export async function generateMetadata({
   }
 
   const ile = oferty.length;
-  const od = zl(najnizszaCena(oferty));
+  const od = zl(najnizszaCena(bezStarych(oferty)));
 
   return {
     title: { absolute: `${k.tytul}${autor}: ceny od ${od} | Łowca Książek` },
@@ -168,8 +172,8 @@ export default async function StronaKsiazki({
     .map((x) => x.autorzy!);
 
   const oferty = (k.oferty ?? []).slice().sort((a, b) => a.cena - b.cena);
-  const najtaniej = najnizszaCena(oferty);
-  const najdrozej = najwyzszaCena(oferty);
+  const najtaniej = najnizszaCena(bezStarych(oferty));
+  const najdrozej = najwyzszaCena(bezStarych(oferty));
 
   /*
    * Dane strukturalne. To dzieki nim Google pokazuje cene i liczbe
@@ -206,6 +210,7 @@ export default async function StronaKsiazki({
     sklep: o.sklepy?.nazwa ?? 'Księgarnia',
     logo: o.sklepy?.logo_url ?? null,
     abonament: o.sklepy?.abonament ?? false,
+    staraZ: staraCena(o.zebrano) ? dzien(o.zebrano) : null,
   }));
   const grupy = pogrupuj(doWidoku);
 
@@ -227,12 +232,9 @@ export default async function StronaKsiazki({
    *
    * Dlaczego nie after() po stronie serwera, jak bylo wczesniej:
    * tamto dzialalo juz po wyslaniu odpowiedzi, wiec swieze oferty
-   * widzial dopiero NASTEPNY odwiedzajacy.
+   * widzial dopiero NASTEPNY odwiedzajacy. O tym, czy pora pytac,
+   * decyduje przegladarka (components/Odswiezacz.tsx).
    */
-  const doOdswiezenia = wymagaOdswiezenia({
-    apiSprawdzone: k.api_sprawdzone,
-    klikniete: k.klikniete,
-  });
 
   return (
     <article className="py-4">
@@ -347,7 +349,13 @@ export default async function StronaKsiazki({
         </div>
       </div>
 
-      {doOdswiezenia ? <Odswiezacz slug={k.slug} /> : null}
+      <Odswiezacz
+        slug={k.slug}
+        sprawdzone={k.api_sprawdzone}
+        klikniete={k.klikniete}
+        narysowano={Date.now()}
+        wlaczone={DOCIAGANIE_WLACZONE && k.indeksowalna}
+      />
 
       <ZakladkiOfert grupy={grupy} />
 
